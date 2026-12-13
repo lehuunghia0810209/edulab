@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, EXA, LABS, LAB_ILLUSTRATIONS } from '../data/labs.js';
+import { CATEGORY_LABELS, LABS, LAB_ILLUSTRATIONS } from '../data/labs.js';
 import { createLabActionElement, showStatusToast } from '../utils/helpers.js';
 
 export function renderLabDiscoveryAndFooter() {
@@ -79,18 +79,6 @@ export function renderLabDiscoveryAndFooter() {
     footerList.replaceChildren(...LABS.map(createFooterProductItem));
   }
 
-  document.getElementById('footer-exa-links')?.replaceChildren(createFooterProductItem(EXA));
-
-  const exaSlot = document.getElementById('exa-action-slot');
-  if (exaSlot) {
-    exaSlot.replaceChildren(createLabActionElement(EXA, false, 'Vào Exa'));
-    if (!EXA.url) {
-      const note = document.createElement('p');
-      note.className = 'exa-cta-note';
-      note.textContent = 'Liên kết tới Exa chưa được cấu hình trên trang này.';
-      exaSlot.parentElement.append(note);
-    }
-  }
 }
 
 function createFooterProductItem(product) {

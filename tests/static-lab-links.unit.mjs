@@ -13,14 +13,12 @@ const links = {
 test('static Lab links use the established defaults when JavaScript is unavailable', () => {
   const html = Object.keys(links)
     .map((key) => `<span data-lab-url="${key}">${key}</span>`)
-    .concat('<span data-lab-url="VITE_EXA_URL">Exa</span>')
     .join('');
   const transformed = staticLabLinks({}).transformIndexHtml(html);
 
   for (const [key, url] of Object.entries(links)) {
     assert.ok(transformed.includes(`<a href="${url}"`), `${key} should have a static link`);
   }
-  assert.ok(transformed.includes('<span data-lab-url="VITE_EXA_URL">Exa</span>'));
 });
 
 test('valid configured Lab URLs override defaults and escape ampersands', () => {

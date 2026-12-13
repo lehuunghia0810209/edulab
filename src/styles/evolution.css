@@ -57,7 +57,6 @@
 @supports (animation-timeline: view()) {
 @media (min-width: 768px) {
   [data-motion="on"] .lab-artwork-box { animation: depth-drift linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
-  [data-motion="on"] .exa-stage { animation: depth-drift-far linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
   [data-motion="on"] .ambient-emblem { animation: emblem-turn linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
   [data-motion="on"] main .section-title { animation: title-illuminate linear both; animation-timeline: view(); animation-range: entry 10% cover 35%; }
   [data-motion="on"] main .eyebrow::before { animation: eyebrow-spark linear both; animation-timeline: view(); animation-range: entry 10% cover 30%; }

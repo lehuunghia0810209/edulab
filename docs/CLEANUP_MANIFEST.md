@@ -13,7 +13,7 @@ Recovery for every tracked path: `git show f7aa0ca:<path>` or `git checkout f7aa
 | `index.html` → `#bo-kham-pha` | Markup | Lab Explorer section retired by the owner | Nav, footer, Nexus copy link, tests | Deleted with its links | Low |
 | `index.html` → `#ve-edulab` | Markup | Philosophy section retired | Nav, footer, tests | Deleted with its links | Low |
 | `index.html` → `#cach-hoat-dong` | Markup | Navigation-model timeline retired | Footer, tests | Deleted with its link | Low |
-| `index.html` → `#he-sinh-thai` | Markup | Ecosystem diagram retired | Nav, footer, Exa copy link, tests | Deleted with its links | Low |
+| `index.html` → `#he-sinh-thai` | Markup | Ecosystem diagram retired | Nav, footer, tests | Deleted with its links | Low |
 | `src/modules/explorer.js` | JS module (7.9 kB) | Only served `#bo-kham-pha` | Imported by `main.js` only | Deleted | Low |
 | `src/modules/ecosystem.js` | JS module (4.5 kB) | Only served `#he-sinh-thai` | Imported by `main.js` only | Deleted | Low |
 | `animations.js` timeline block | JS | Scroll/resize listeners for `.steps-timeline` | No other caller | Deleted | Low |

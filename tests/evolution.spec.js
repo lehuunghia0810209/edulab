@@ -20,7 +20,7 @@ test('hero particles draw changing frames and pause off screen, in a hidden tab 
   await page.waitForTimeout(600);
   expect(await frameHash(page)).not.toBe(first);
 
-  await page.locator('#exa').scrollIntoViewIfNeeded();
+  await page.locator('#faq').scrollIntoViewIfNeeded();
   await expect(canvas).not.toHaveClass(/is-running/);
   await page.evaluate(() => scrollTo(0, 0));
   await expect(canvas).toHaveClass(/is-running/);
@@ -116,7 +116,7 @@ test('fast scrolling never leaves headings or answers hidden', async ({ page }) 
   await page.goto('/');
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(1500);
-  for (const selector of ['#faq .section-title', '#faq .faq-item', '#exa .section-title', '.site-footer .footer-grid']) {
+  for (const selector of ['#faq .section-title', '#faq .faq-item', '.site-footer .footer-grid']) {
     const element = page.locator(selector).first();
     await element.scrollIntoViewIfNeeded();
     await expect(element).toHaveCSS('opacity', '1');

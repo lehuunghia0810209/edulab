@@ -388,7 +388,7 @@ test('every Lab keeps artwork, status and one safe action', async ({ page }) => 
 
 test('major sections resolve their individual reveal states', async ({ page }) => {
   await page.goto('/');
-  for (const id of ['kham-pha-lab', 'nexus', 'exa', 'faq']) {
+  for (const id of ['kham-pha-lab', 'nexus', 'faq']) {
     const section = page.locator('#' + id);
     await section.scrollIntoViewIfNeeded();
     await expect(section).toHaveClass(/is-visible/);
@@ -405,24 +405,6 @@ test('all hero media can fail without broken-image UI', async ({ page }) => {
   await page.locator('.planet-side-left').click();
   await expect(page.locator('.planet-title')).toHaveText('VENUS');
   await expect(page.locator('.planet-primary-cta')).toBeVisible();
-});
-
-test('Exa remains a separate assessment platform with its existing link', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  await expect(page.locator('.lab-card')).toHaveCount(5);
-  await expect(page.locator('.nexus-node')).toHaveCount(5);
-  await expect(page.locator('.exa-capabilities li')).toHaveCount(4);
-  await expect(page.locator('.exa-eco-chips span')).toHaveCount(5);
-  await page.locator('.nav-link[href="#exa"]').click();
-  await expect(page).toHaveURL(/#exa$/);
-  await expect(page.locator('.nav-link[href="#exa"]')).toHaveClass(/is-active/);
-  const order = await page.locator('main > section').evaluateAll(sections => sections.map(section => section.id));
-  expect(order).toEqual(['top', 'kham-pha-lab', 'nexus', 'exa', 'faq']);
-  const action = page.locator('#exa-action-slot a');
-  await expect(action).toHaveAttribute('href', 'https://exa-edulab.pages.dev/');
-  await expect(page.locator('#exa-action-slot button')).toHaveCount(0);
-  await expect(page.locator('#footer-exa-links a')).toHaveAttribute('href', 'https://exa-edulab.pages.dev/');
 });
 
 test('footer links resolve and the redundant final CTA is gone', async ({ page }) => {

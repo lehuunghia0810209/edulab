@@ -34,7 +34,6 @@ export function initScrollReveals() {
   const motionGroups = {
     'kham-pha-lab': '.section-header-row, .lab-card',
     nexus: '.nexus-section-copy > *, .nexus-stage',
-    exa: '.exa-copy > *, .exa-stage, .exa-capabilities li, .exa-ecosystem',
     faq: '.faq-intro > *, .faq-item',
   };
   revealEls.forEach(function(section) {

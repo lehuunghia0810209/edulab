@@ -8,9 +8,6 @@ const samples = [
   ['biology', '.lab-card[data-lab="biolab"] .dna-rung'],
   ['it', '.lab-card[data-lab="itlab"] .data-travel'],
   ['faq', '#faq .motif-orbit'],
-  ['exa card', '.exa-card'],
-  ['exa orbit', '.exa-orbit'],
-  ['exa tokens', '.exa-token'],
   ['footer', '.site-footer .motif-orbit'],
 ];
 const motionEvidenceDir = process.env.EDULAB_HOME_QA_DIR
@@ -150,7 +147,7 @@ test('legacy running remains an explicit opt-in when the visible control is remo
   const video=page.locator('video[data-planet="earth"]');
   await expect(video).toHaveClass(/is-playing/);
   await expect(video).toHaveJSProperty('paused',false);
-  for (const selector of ['.molecule-drift','#faq .motif-orbit','.exa-card','.exa-scene']) {
+  for (const selector of ['.molecule-drift','#faq .motif-orbit']) {
     const artwork=page.locator(selector).first();
     await artwork.evaluate(element => element.scrollIntoView({block:'center',behavior:'instant'}));
     await expect(artwork).toHaveCSS('animation-play-state','running');

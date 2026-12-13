@@ -3,7 +3,6 @@ import './styles/main.css';
 import './styles/responsive.css';
 import './styles/planet-hero.css';
 import './styles/living-universe.css';
-import './styles/exa.css';
 import './styles/premium.css';
 import './styles/evolution.css';
 import { initEntranceAnimation, initFooterYear, initScrollReveals } from './modules/animations.js';
