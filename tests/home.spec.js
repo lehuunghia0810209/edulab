@@ -412,6 +412,8 @@ test('footer links resolve and the redundant final CTA is gone', async ({ page }
   await expect(page.locator('#nexus-heading')).toHaveText(/^Tri thức luôn\s*chuyển động\.$/);
   await expect(page.getByText('Hành trình khám phá bắt đầu từ đây')).toHaveCount(0);
   await expect(page.locator('.final-cta-box')).toHaveCount(0);
+  await expect(page.locator('.footer-bottom')).toContainText('5 phòng Lab');
+  await expect(page.getByText('1 nền tảng đánh giá', { exact: true })).toHaveCount(0);
   const targets = await page.locator('a[href^="#"]').evaluateAll(links => links.map(link => link.getAttribute('href')));
   for (const hash of new Set(targets)) await expect(page.locator(hash), hash).toHaveCount(1);
   for (const title of ['Khám phá', 'Sản phẩm', 'Thông tin']) await expect(page.locator('.footer-col-title', { hasText: title })).toHaveCount(1);
