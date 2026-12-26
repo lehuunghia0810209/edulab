@@ -12,7 +12,6 @@
       --text-muted: #849DA3;
 
       --brand-blue: #1974BC;
-      --brand-blue-hover: #2186D6;
       --brand-teal: #13B7A6;
       --brand-teal-hover: #17CFC0;
 
@@ -20,7 +19,6 @@
       --accent-white: #FFFFFF;
       --btn-ink: #07161D;
 
-      --shadow-solid: 0 12px 0 #040D12;
       --shadow-card: 0 16px 36px rgba(3, 10, 14, 0.55);
       --header-backdrop: rgba(7, 22, 29, 0.94);
     }
@@ -38,7 +36,6 @@
       --text-muted: #536B70;
 
       --brand-blue: #125B99;
-      --brand-blue-hover: #0E497C;
       --brand-teal: #087E73;
       --brand-teal-hover: #06635A;
 
@@ -46,7 +43,6 @@
       --accent-white: #102B35;
       --btn-ink: #FFFFFF;
 
-      --shadow-solid: 0 12px 0 #DCE6E2;
       --shadow-card: 0 16px 36px rgba(16, 43, 53, 0.08);
       --header-backdrop: rgba(245, 247, 243, 0.95);
     }
@@ -64,7 +60,4 @@
       --e-std: cubic-bezier(0.4, 0, 0.2, 1);
       --motion-fast: 180ms;
       --motion-base: 420ms;
-      --motion-slow: 760ms;
-      --motion-focus: 880ms;
-      --section-space: clamp(88px, 11vw, 176px);
     }

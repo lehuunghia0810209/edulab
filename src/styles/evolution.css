@@ -62,7 +62,6 @@
 }
 }
 @keyframes depth-drift { from { translate: 0 26px; } to { translate: 0 -26px; } }
-@keyframes depth-drift-far { from { translate: 0 54px; } to { translate: 0 -34px; } }
 @keyframes emblem-turn { from { rotate: -18deg; } to { rotate: 18deg; } }
 /* Muted to full colour as a heading reaches the reading zone; muted already meets contrast. */
 @keyframes title-illuminate { from { color: var(--text-muted); } to { color: var(--text-primary); } }

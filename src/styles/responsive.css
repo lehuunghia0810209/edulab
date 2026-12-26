@@ -148,6 +148,4 @@
         opacity: 1;
         transform: none;
       }
-
-      .steps-timeline::before { transform: none !important; }
     }
