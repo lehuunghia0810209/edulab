@@ -42,7 +42,7 @@
       left: 24px;
       z-index: 9999;
       background-color: var(--brand-teal);
-      color: #07161D;
+      color: var(--btn-ink);
       font-weight: 700;
       padding: 12px 20px;
       border-radius: 12px;
@@ -868,15 +868,6 @@
       background-color: var(--surface-elevated);
     }
 
-    .lab-artwork-box svg {
-      transition: transform 0.35s var(--e-quint);
-    }
-
-    .lab-card:hover .lab-artwork-box svg,
-    .lab-card:focus-within .lab-artwork-box svg {
-      transform: translateY(-5px);
-    }
-
     .lab-card-top {
       display: flex;
       align-items: flex-start;
@@ -917,17 +908,6 @@
       justify-content: center;
       padding: 20px;
       overflow: hidden;
-    }
-
-    .lab-artwork-box svg {
-      width: 100%;
-      max-width: 220px;
-      height: 116px;
-      transition: transform 0.35s var(--e-quint);
-    }
-
-    .lab-card:hover .lab-artwork-box svg {
-      transform: scale(1.06);
     }
 
     .lab-card-body {

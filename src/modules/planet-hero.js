@@ -1,71 +1,61 @@
 import { getMotionState } from './motion-controller.js';
+import { PLANET_ORDER, PLANETS } from '../data/planets.js';
 
-const ORDER = ['earth', 'venus', 'mars'];
-const PLANETS = {
-  earth: {
-    title: 'EARTH',
-    name: 'Trái Đất',
-    lede: 'Từ hành tinh xanh của chúng ta, bắt đầu hành trình khám phá khoa học qua năm không gian học tập tương tác của EduLab.',
-  },
-  venus: {
-    title: 'VENUS',
-    name: 'Sao Kim',
-    lede: 'Một thế giới nóng rực sau lớp mây dày. Khơi gợi câu hỏi, quan sát hiện tượng và khám phá khoa học cùng EduLab.',
-  },
-  mars: {
-    title: 'MARS',
-    name: 'Sao Hỏa',
-    lede: 'Hành tinh đỏ với những sa mạc và núi lửa khổng lồ. Tiếp tục hành trình tìm hiểu vũ trụ qua các phòng Lab của EduLab.',
-  },
-};
+const instances = new WeakMap();
+
+export function getPlanetHeroState(hero = document.querySelector('.planet-hero')) {
+  return instances.get(hero)?.getState() || null;
+}
 
 export function initPlanetHero() {
   const hero = document.querySelector('.planet-hero');
-  if (!hero) return;
-
+  if (!hero) return () => {};
+  instances.get(hero)?.dispose();
+  const events = new AbortController();
   const title = document.getElementById('planet-title-text');
   const lede = document.getElementById('planet-lede');
   const buttons = [...hero.querySelectorAll('.planet-side')];
-  const videos = [...hero.querySelectorAll('.planet-sky video')];
   const posters = [...hero.querySelectorAll('.planet-poster')];
-  const labels = {
-    left: document.getElementById('planet-left-label'),
-    right: document.getElementById('planet-right-label'),
-  };
-  let featured = null;
-  let visible = true;
+  const probes = new Map();
+  const labels = { left: document.getElementById('planet-left-label'), right: document.getElementById('planet-right-label') };
+  // Measured at once: waiting for the observer's first report delays the Hero on slow networks.
+  let featured = null, visible = hero.getBoundingClientRect().bottom > 0, disposed = false, loading = false, failed = false, scene = null;
 
-  function warm(planet) {
-    const video = videos.find(item => item.dataset.planet === planet);
-    if (!video || video.getAttribute('src')) return;
-    video.preload = 'auto';
-    video.src = video.dataset.src;
-    video.load();
+  function renderState(state) {
+    const ready = state.ready && !state.contextLost;
+    hero.classList.toggle('has-planet-webgl', ready);
+    hero.dataset.planetRenderer = ready ? 'webgl' : 'fallback';
+    hero.dataset.planetQuality = state.quality;
+    buttons.forEach(button => button.classList.toggle('has-fallback', !ready));
   }
-
-  function syncVideo() {
-    videos.forEach(video => {
-      const shouldPlay = video.dataset.planet === featured && visible && !document.hidden && getMotionState().canAnimate;
-      if (!shouldPlay) {
-        video.pause();
-        video.classList.remove('is-playing');
-      } else {
-        video.play().catch(() => video.classList.remove('is-playing'));
-      }
-    });
+  async function loadScene() {
+    if (scene || loading || failed || disposed || !visible || document.hidden || !window.WebGLRenderingContext) return;
+    loading = true;
+    try {
+      const { mountPlanetScene } = await import('../three/planet-scene.js');
+      // The page may have moved on (a link to a lower section, a hidden tab) while the module loaded.
+      if (disposed || !visible || document.hidden) return;
+      scene = mountPlanetScene(hero, { onStateChange: renderState, onAssetError: error => console.warn('Planet texture unavailable; using the baseline 3D material.', error) });
+      scene.select(featured);
+      sync();
+    } catch (error) {
+      failed = true;
+      hero.dataset.planetRenderer = 'fallback';
+      console.warn('WebGL Hero không khởi tạo được; đang dùng poster cục bộ.', error);
+    } finally { loading = false; }
   }
-
+  function sync() {
+    if (disposed) return;
+    scene?.setState({ visible: visible && !document.hidden, canAnimate: getMotionState().canAnimate });
+  }
   function revealText() {
     if (!getMotionState().canAnimate) return;
     for (const element of [title, lede]) {
       element.getAnimations().forEach(animation => animation.cancel());
-      element.animate(
-        [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'translateY(0)' }],
-        { duration: element === title ? 620 : 480, easing: 'cubic-bezier(.16,1,.3,1)' },
-      );
+      element.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: element === title ? 620 : 480, easing: 'cubic-bezier(.16,1,.3,1)' });
     }
   }
-
   function show(planet) {
     if (!PLANETS[planet] || featured === planet) return;
     const switching = featured !== null;
@@ -73,73 +63,63 @@ export function initPlanetHero() {
     hero.dataset.featured = planet;
     title.textContent = PLANETS[planet].title;
     lede.textContent = PLANETS[planet].lede;
-
-    const remaining = ORDER.filter(item => item !== planet);
+    const remaining = PLANET_ORDER.filter(id => id !== planet);
     buttons.forEach((button, index) => {
-      const sidePlanet = remaining[index];
-      button.dataset.planet = sidePlanet;
-      button.setAttribute('aria-label', `Khám phá ${PLANETS[sidePlanet].name}`);
-      labels[button.dataset.slot].textContent = PLANETS[sidePlanet].title;
-      button.querySelectorAll('img').forEach(image => {
-        image.classList.toggle('is-shown', image.dataset.planet === sidePlanet);
-      });
-      const shownImage = button.querySelector(`img[data-planet="${sidePlanet}"]`);
-      button.classList.toggle('has-fallback', shownImage?.classList.contains('is-broken'));
+      button.dataset.planet = remaining[index];
+      button.setAttribute('aria-label', `Khám phá ${PLANETS[remaining[index]].name} (${PLANETS[remaining[index]].title})`);
+      labels[button.dataset.slot].textContent = PLANETS[remaining[index]].title;
     });
-    posters.forEach(poster => poster.classList.toggle('is-active', poster.dataset.planet === planet));
+    for (const poster of posters) {
+      const active = poster.dataset.planet === planet;
+      poster.classList.toggle('is-active', active);
+      if (active && !probes.has(planet)) {
+        const probe = new Image();
+        probes.set(planet, probe);
+        poster.style.backgroundImage = `url("${poster.dataset.poster}")`;
+        probe.onerror = () => {
+          if (disposed) return;
+          poster.classList.add('is-broken');
+          if (featured === planet) hero.classList.add('has-poster-fallback');
+        };
+        probe.onload = () => {
+          if (disposed) return;
+          poster.classList.remove('is-broken');
+          if (featured === planet) hero.classList.remove('has-poster-fallback');
+        };
+        probe.src = poster.dataset.poster;
+      }
+    }
     hero.classList.toggle('has-poster-fallback', posters.some(poster => poster.dataset.planet === planet && poster.classList.contains('is-broken')));
-    videos.forEach(video => video.classList.remove('is-playing'));
-    if (getMotionState().canAnimate) warm(planet);
-    syncVideo();
+    scene?.select(planet);
     if (switching) revealText();
   }
 
-  videos.forEach(video => {
-    video.defaultPlaybackRate = 1;
-    video.playbackRate = 1;
-    video.addEventListener('playing', () => {
-      if (video.dataset.planet === featured && visible && !document.hidden && getMotionState().canAnimate) {
-        video.classList.add('is-playing');
-      } else {
-        video.pause();
-      }
-    });
-    video.addEventListener('error', () => {
-      video.classList.remove('is-playing');
-      video.classList.add('is-broken');
-    });
-  });
-  posters.forEach(poster => {
-    const match = poster.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/);
-    if (!match) return;
-    const probe = new Image();
-    probe.onerror = () => {
-      poster.classList.add('is-broken');
-      if (poster.dataset.planet === featured) hero.classList.add('has-poster-fallback');
-    };
-    probe.src = match[1];
-  });
-  hero.querySelectorAll('.planet-side img').forEach(image => {
-    const markBroken = () => {
-      image.classList.add('is-broken');
-      if (image.classList.contains('is-shown')) image.closest('.planet-side')?.classList.add('has-fallback');
-    };
-    image.addEventListener('error', markBroken);
-    if (image.complete && image.naturalWidth === 0) markBroken();
-  });
+  hero.dataset.planetRenderer = 'fallback';
   buttons.forEach(button => {
-    button.addEventListener('click', () => show(button.dataset.planet));
-    button.addEventListener('pointerenter', () => { if (getMotionState().canAnimate) warm(button.dataset.planet); });
-    button.addEventListener('focus', () => { if (getMotionState().canAnimate) warm(button.dataset.planet); });
+    button.classList.add('has-fallback');
+    button.addEventListener('click', () => show(button.dataset.planet), { signal: events.signal });
   });
-  document.addEventListener('visibilitychange', syncVideo);
-  document.addEventListener('edulab:motion-change', syncVideo);
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      visible = entries[0].isIntersecting;
-      syncVideo();
-    }, { threshold: 0.05 });
-    observer.observe(hero);
-  }
+  document.addEventListener('visibilitychange', () => { sync(); loadScene(); }, { signal: events.signal });
+  document.addEventListener('edulab:motion-change', () => { sync(); loadScene(); }, { signal: events.signal });
+  const observer = new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; sync(); loadScene(); }, { threshold: .05 });
+  observer.observe(hero);
+  const instance = {
+    getState: () => scene?.getState() || { selected: featured, ready: false, running: false },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      events.abort();
+      observer.disconnect();
+      probes.forEach(probe => { probe.onerror = probe.onload = null; });
+      scene?.dispose();
+      hero.classList.remove('has-planet-webgl');
+      hero.dataset.planetRenderer = 'fallback';
+      buttons.forEach(button => button.classList.add('has-fallback'));
+      if (instances.get(hero) === instance) instances.delete(hero);
+    },
+  };
+  instances.set(hero, instance);
   show('earth');
+  loadScene();
+  return instance.dispose;
 }

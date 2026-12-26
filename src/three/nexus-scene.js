@@ -1,10 +1,11 @@
 ﻿import * as THREE from 'three';
 
 import { getMotionState } from '../modules/motion-controller.js';
+import { onPixelRatioChange } from '../utils/helpers.js';
 
 const PALETTES = {
-  dark: { labs: [0x7edbe2, 0x9fbff4, 0xe4cd98, 0x88cbb6, 0xb5a8de], line: 0x8fb4bd, core: 0x8bdbd4, text: '#edf2ed' },
-  light: { labs: [0x1f8a93, 0x3d64b0, 0x9a7a2c, 0x2f8a6c, 0x6b58b0], line: 0x4f7178, core: 0x176e70, text: '#173b43' },
+  dark: { labs: [0x7edbe2, 0x9fbff4, 0xe4cd98, 0x88cbb6, 0xb5a8de], line: 0x8fb4bd, core: 0x8bdbd4, text: '#edf2ed', halo: '#081922' },
+  light: { labs: [0x1f8a93, 0x3d64b0, 0x9a7a2c, 0x2f8a6c, 0x6b58b0], line: 0x4f7178, core: 0x176e70, text: '#173b43', halo: '#e8eee6' },
 };
 const RADII = [2.05, 2.45, 2.85, 3.25, 3.65];
 const BOUNDARY = 4.15;
@@ -32,7 +33,8 @@ const ring = (inner, outer, opacity) => new THREE.Mesh(new THREE.RingGeometry(in
 
 export function mountNexusScene(viewport, labs, onSelect) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const pixelRatio = () => Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pixelRatio());
   renderer.domElement.className = 'nexus-canvas';
   renderer.domElement.setAttribute('aria-hidden', 'true');
   viewport.prepend(renderer.domElement);
@@ -80,11 +82,20 @@ export function mountNexusScene(viewport, labs, onSelect) {
   core.add(coreRing, coreTicks, coreDash);
   themed.push([coreRing, 'core'], [coreTicks, 'core'], [coreDash, 'core']);
 
-  const sphere = new THREE.SphereGeometry(.12, 32, 20);
+  const sphere = new THREE.SphereGeometry(.155, 40, 26);
   const textures = [];
+  // Orbits fade with distance, so the near side reads as near.
+  const fade = (points) => {
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(points.flatMap(point => [1, 1, 1, THREE.MathUtils.mapLinear(point.y, -RADII.at(-1), RADII.at(-1), 1, .55)]), 4));
+    return geometry;
+  };
+  const fadedLine = opacity => Object.assign(line(opacity), { vertexColors: true });
+  const track = ring(.996, 1.004, 0);
+  plane.add(track);
   const nodes = labs.map((lab, index) => {
     const radius = RADII[index];
-    const orbit = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(circle(radius)), line(.3));
+    const orbit = new THREE.LineLoop(fade(circle(radius)), fadedLine(.8));
     const pivot = new THREE.Group();
     const trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 40 }, (_, i) => {
       const angle = -.62 + i / 39 * .62;
@@ -95,10 +106,10 @@ export function mountNexusScene(viewport, labs, onSelect) {
 
     const node = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ metalness: .35, roughness: .32 }));
     node.userData.labId = lab.id;
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(.2, 48), new THREE.MeshBasicMaterial({ transparent: true, opacity: .14, depthWrite: false }));
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(.24, 48), new THREE.MeshBasicMaterial({ transparent: true, opacity: .14, depthWrite: false }));
     glow.position.z = -.02;
-    const halo = ring(.2, .212, .75);
-    const outer = ring(.29, .296, .28);
+    const halo = ring(.235, .246, .7);
+    const outer = ring(.325, .331, .25);
     const hit = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
     node.add(glow, halo, outer, hit);
 
@@ -123,6 +134,11 @@ export function mountNexusScene(viewport, labs, onSelect) {
     context.font = '600 34px "Be Vietnam Pro", system-ui, sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
+    // A halo in the page colour keeps the name readable where it crosses an orbit.
+    context.strokeStyle = palette.halo;
+    context.lineWidth = 8;
+    context.lineJoin = 'round';
+    context.strokeText(item.lab.name, item.canvas.width / 2, item.canvas.height / 2);
     context.fillStyle = palette.text;
     context.fillText(item.lab.name, item.canvas.width / 2, item.canvas.height / 2);
     item.texture.needsUpdate = true;
@@ -138,7 +154,7 @@ export function mountNexusScene(viewport, labs, onSelect) {
   }
 
   const events = new AbortController();
-  let selected = null, hovered = null, visible = false, disposed = false, frame = 0, last = 0, elapsed = 0, pixelsPerUnit = 100;
+  let selected = null, hovered = null, visible = false, disposed = false, frame = 0, last = 0, elapsed = 0, turn = 0, pixelsPerUnit = 100;
   const pointer = new THREE.Vector2(), tiltTarget = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
   const projected = new THREE.Vector3();
@@ -151,20 +167,31 @@ export function mountNexusScene(viewport, labs, onSelect) {
     plane.rotation.y = THREE.MathUtils.damp(plane.rotation.y, tiltTarget.x, 4, dt || 1);
     world.scale.setScalar(THREE.MathUtils.damp(world.scale.x, selected ? 1.06 : 1, 4, dt || 1));
     world.updateMatrixWorld();
+    const offset = index => -1.1 + index * Math.PI * 2 / 5 + Math.sin(elapsed * (.19 + index * .037) + index * 1.7) * .16;
+    const chosen = nodes.findIndex(item => item.lab.id === selected);
+    if (chosen < 0) turn += SPIN * dt;
+    else {
+      // The system turns the chosen Lab to the front by the shorter way round and holds it there.
+      const remaining = -Math.PI / 2 - offset(chosen) - turn;
+      turn += Math.atan2(Math.sin(remaining), Math.cos(remaining)) * (canMove() ? 1 - Math.exp(-2.4 * dt) : 1);
+      track.scale.setScalar(RADII[chosen]);
+      track.material.color.copy(nodes[chosen].orbit.material.color);
+    }
+    track.material.opacity = THREE.MathUtils.damp(track.material.opacity, chosen < 0 ? 0 : .9, 5, dt || 1);
     nodes.forEach(item => {
       const { lab, index, radius, orbit, pivot, trail, node, halo, outer, label, link, pulse, button } = item;
       // A shared spin with small bounded offsets keeps the five Labs evenly spaced while each orbit breathes on its own rhythm.
-      const angle = -1.1 + index * Math.PI * 2 / 5 + elapsed * SPIN + Math.sin(elapsed * (.19 + index * .037) + index * 1.7) * .16;
+      const angle = offset(index) + turn;
       pivot.rotation.z = angle;
       toWorld(radius, angle, node.position);
-      const active = selected === lab.id, focus = (active ? 1.5 : hovered === lab.id ? 1.25 : 1) * (1 + node.position.z * .05);
+      const active = selected === lab.id, focus = (active ? 1.5 : hovered === lab.id ? 1.25 : 1) * (1 + node.position.z * .09);
       node.scale.setScalar(dt ? THREE.MathUtils.damp(node.scale.x, focus, 6, dt) : focus);
       halo.scale.setScalar(1 + Math.sin(elapsed * 1.4 + index * 1.3) * .08);
       outer.rotation.z = elapsed * .3;
-      orbit.material.opacity = active ? .85 : selected ? .1 : .3;
+      orbit.material.opacity = active ? 1 : selected ? .18 : hovered === lab.id ? 1 : .8;
       trail.material.opacity = active ? 1 : selected ? .2 : .75;
-      link.material.opacity = active ? .55 : selected ? .04 : .12;
-      label.material.opacity = active || !selected ? 1 : .35;
+      link.material.opacity = active ? .6 : selected ? .05 : hovered === lab.id ? .5 : .2;
+      label.material.opacity = active || !selected ? 1 : .62;
       label.position.copy(node.position).y -= LABEL_OFFSET * node.scale.x;
       const labelHeight = LABEL_HEIGHT_PX / pixelsPerUnit / world.scale.x;
       label.scale.set(labelHeight * 4, labelHeight, 1);
@@ -224,6 +251,7 @@ export function mountNexusScene(viewport, labs, onSelect) {
     nodes.forEach(item => { item.label.visible = width >= 520; });
     viewport.style.setProperty('--nexus-core-size', `${Math.round(Math.max(48, 1.24 * unit))}px`);
     viewport.style.setProperty('--nexus-core-y', `${centreY}px`);
+    if (renderer.getPixelRatio() !== pixelRatio()) renderer.setPixelRatio(pixelRatio());
     renderer.setSize(width, height, false);
     draw();
   }
@@ -237,18 +265,20 @@ export function mountNexusScene(viewport, labs, onSelect) {
   }
   renderer.domElement.addEventListener('pointermove', event => {
     hovered = hit(event);
+    nodes.forEach(item => item.button?.classList.toggle('is-hinted', item.lab.id === hovered));
     renderer.domElement.style.cursor = hovered ? 'pointer' : '';
     if (canMove() && event.pointerType === 'mouse') tiltTarget.set(pointer.x * .06, -pointer.y * .05);
     else if (!canMove()) draw();
   }, { signal: events.signal });
-  renderer.domElement.addEventListener('pointerleave', () => { hovered = null; tiltTarget.set(0, 0); }, { signal: events.signal });
+  renderer.domElement.addEventListener('pointerleave', () => { hovered = null; tiltTarget.set(0, 0); nodes.forEach(item => item.button?.classList.remove('is-hinted')); if (!canMove()) draw(); }, { signal: events.signal });
   renderer.domElement.addEventListener('click', event => { const id = hit(event); if (id) onSelect(id); }, { signal: events.signal });
+  onPixelRatioChange(resize, events.signal);
   document.addEventListener('visibilitychange', syncLoop, { signal: events.signal });
   document.addEventListener('edulab:motion-change', syncLoop, { signal: events.signal });
   document.fonts?.ready.then(applyTheme);
   const themeObserver = new MutationObserver(applyTheme);
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; syncLoop(); });
+  const observer = new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; syncLoop(); });
   const resizeObserver = new ResizeObserver(resize);
   observer.observe(viewport);
   resizeObserver.observe(viewport);
@@ -256,6 +286,7 @@ export function mountNexusScene(viewport, labs, onSelect) {
   resize();
   return {
     select(id) { selected = id; if (!canMove()) draw(); },
+    highlight(id) { hovered = id; if (!canMove()) draw(); },
     dispose() {
       disposed = true;
       cancelAnimationFrame(frame);

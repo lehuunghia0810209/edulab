@@ -52,7 +52,7 @@ export function initScrollReveals() {
           obs.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.12 });
+    }, { rootMargin: '0px 0px -12% 0px' }); // viewport-relative: a share of a tall section would leave phones blank
     revealEls.forEach(function(el) { revealObserver.observe(el); });
   } else {
     revealEls.forEach(function(el) { el.classList.add('is-visible'); });

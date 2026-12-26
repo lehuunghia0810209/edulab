@@ -59,30 +59,31 @@ export function initHeroNexus() {
       document.getElementById('nexus-hud')?.classList.remove('has-selection');
       hudCode.textContent = 'ATLAS CORE';
       hudName.textContent = 'EduLab Knowledge Nexus';
-      hudDesc.textContent = 'Chọn một quỹ đạo hoặc tên môn học để tìm hướng khám phá của bạn.';
+      hudDesc.textContent = 'Chọn một điểm sáng hoặc tên môn học để tìm hướng khám phá của bạn.';
       hudCtaSlot.innerHTML = '<a href="#kham-pha-lab" class="btn btn-secondary" style="padding:10px 18px;">Danh sách Lab</a>';
       if (resetBtn) resetBtn.hidden = true;
     }
   }
 
   nodes.forEach(function(node) {
+    const id = node.getAttribute('data-lab');
     node.addEventListener('click', function() {
-      updateNexusSelection(node.getAttribute('data-lab'));
+      updateNexusSelection(id);
     });
+    for (const type of ['pointerenter', 'focus']) node.addEventListener(type, function() { webgl?.highlight(id); });
+    for (const type of ['pointerleave', 'blur']) node.addEventListener(type, function() { webgl?.highlight(null); });
   });
   if (coreBtn) coreBtn.disabled = true;
 
-  if (coreBtn) {
-    coreBtn.addEventListener('click', function() {
-      if (selectedLabId !== null) updateNexusSelection(selectedLabId);
-    });
+  function clearSelection(event) {
+    if (selectedLabId === null) return;
+    const node = viewport.querySelector('.nexus-node.is-selected');
+    updateNexusSelection(selectedLabId);
+    // Both buttons disappear or turn off here; a keyboard user continues from the Lab they had chosen.
+    if (event.detail === 0) node?.focus();
   }
-
-  if (resetBtn) {
-    resetBtn.addEventListener('click', function() {
-      if (selectedLabId !== null) updateNexusSelection(selectedLabId);
-    });
-  }
+  coreBtn?.addEventListener('click', clearSelection);
+  resetBtn?.addEventListener('click', clearSelection);
 
   if (viewport && 'IntersectionObserver' in window) {
     let started = false;
@@ -102,6 +103,8 @@ export function initHeroNexus() {
           viewport.classList.remove('has-webgl');
         }, { once: true });
         canvas.addEventListener('webglcontextrestored', function() {
+          // The scene is rebuilt on a new canvas, so give this context back: browsers cap how many may live.
+          canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
           loadScene();
         }, { once: true });
       } catch (error) {
@@ -110,7 +113,7 @@ export function initHeroNexus() {
       }
     }
     const observer = new IntersectionObserver(function(entries) {
-      if (!started && entries[0].isIntersecting) {
+      if (!started && entries.some(entry => entry.isIntersecting)) {
         started = true;
         observer.disconnect();
         loadScene();
@@ -127,6 +130,7 @@ export function initHeroNexus() {
       if (webgl || document.documentElement.dataset.motion !== 'on') return;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(function() {
+        if (webgl) return;
         const rect = viewport.getBoundingClientRect();
         const nx = ((e.clientX - rect.left) / rect.width) - 0.5;
         const ny = ((e.clientY - rect.top) / rect.height) - 0.5;
@@ -136,8 +140,11 @@ export function initHeroNexus() {
       });
     });
 
-    viewport.addEventListener('pointerleave', function() {
-      viewport.style.transform = 'rotateX(0deg) rotateY(0deg)';
-    });
+    function level() {
+      cancelAnimationFrame(rafId);
+      viewport.style.transform = '';
+    }
+    viewport.addEventListener('pointerleave', level);
+    document.addEventListener('edulab:motion-change', level);
   }
 }

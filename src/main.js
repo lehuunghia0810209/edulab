@@ -19,7 +19,7 @@ import { initLivingUniverse } from './modules/living-universe.js';
 import { initializeMotionSystem } from './modules/motion-controller.js';
 
 initEntranceAnimation();
-initPlanetHero();
+const disposePlanetHero = initPlanetHero();
 const disposeParticles = initHeroParticles();
 initThemeToggle();
 initNavigation();
@@ -33,4 +33,4 @@ initScrollReveals();
 initFooterYear();
 initializeMotionSystem();
 
-if (import.meta.hot) import.meta.hot.dispose(() => { disposeUniverse(); disposeParticles(); disposeClickFeedback(); });
+if (import.meta.hot) import.meta.hot.dispose(() => { disposePlanetHero(); disposeUniverse(); disposeParticles(); disposeClickFeedback(); });

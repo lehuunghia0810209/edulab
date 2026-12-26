@@ -37,11 +37,10 @@ export function initNavigation() {
     });
   }
 
-  navLinks.forEach(function(link) {
+  // Every in-page link in the header, the logo included: the page must not scroll behind an open menu.
+  header?.querySelectorAll('a[href^="#"]').forEach(function(link) {
     link.addEventListener('click', function() {
-      if (header && header.getAttribute('data-menu-open') === 'true') {
-        setMenuOpen(false);
-      }
+      if (header.getAttribute('data-menu-open') === 'true') setMenuOpen(false);
     });
   });
 
@@ -74,7 +73,7 @@ export function initNavigation() {
     }
   });
 
-  window.addEventListener('scroll', function() {
+  function showScrollState() {
     const scrollY = window.scrollY || window.pageYOffset;
     if (header) {
       header.classList.toggle('is-scrolled', scrollY > 24);
@@ -87,7 +86,10 @@ export function initNavigation() {
       const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollY / docHeight)) : 0;
       progress.style.transform = 'scaleX(' + ratio + ')';
     }
-  }, { passive: true });
+  }
+  window.addEventListener('scroll', showScrollState, { passive: true });
+  // A reload restores the position before this runs, without another scroll event.
+  showScrollState();
 
   if (backToTop) {
     backToTop.addEventListener('click', function() {
@@ -105,7 +107,10 @@ export function initNavigation() {
         if (entry.isIntersecting) {
           const activeId = entry.target.id;
           navLinks.forEach(function(link) {
-            link.classList.toggle('is-active', link.getAttribute('data-nav-section') === activeId);
+            const active = link.getAttribute('data-nav-section') === activeId;
+            link.classList.toggle('is-active', active);
+            if (active) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
           });
         }
       });

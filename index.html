@@ -22,7 +22,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/brand/edulab-icon-32.png">
   <link rel="icon" type="image/png" sizes="48x48" href="/brand/edulab-icon-48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/brand/edulab-apple-touch-icon.png">
-  <link rel="preload" as="image" href="./assets/planet-earth.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/planet-earth.webp" fetchpriority="high">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -46,6 +46,10 @@
       try {
         if (motionOn) {
           document.documentElement.classList.add('anim');
+          // The entrance hides the Hero copy until main.js runs; if the script cannot load, show it.
+          window.addEventListener('error', function(event) {
+            if (event.error || event.target.tagName === 'SCRIPT') document.documentElement.classList.remove('anim');
+          }, true);
         }
       } catch (e) {}
     })();
@@ -125,12 +129,9 @@
   <main id="main-content">
     <section class="planet-hero" id="top" aria-labelledby="hero-heading" data-featured="earth">
       <div class="planet-sky" aria-hidden="true">
-        <div class="planet-poster is-active" data-planet="earth" style="background-image:url('./assets/planet-earth.webp')"></div>
-        <div class="planet-poster" data-planet="venus" style="background-image:url('./assets/planet-venus.webp')"></div>
-        <div class="planet-poster" data-planet="mars" style="background-image:url('./assets/planet-mars.webp')"></div>
-        <video data-planet="earth" muted loop playsinline preload="none" data-src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202422_3ffb4889-c520-432d-8458-038009eb40df.mp4" poster="./assets/planet-earth.webp" aria-hidden="true"></video>
-        <video data-planet="venus" muted loop playsinline preload="none" data-src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202422_b211cd74-013b-4dd3-bfd0-64491d8696fa.mp4" poster="./assets/planet-venus.webp" aria-hidden="true"></video>
-        <video data-planet="mars" muted loop playsinline preload="none" data-src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202422_51eae59a-2459-4c84-907c-cc5edfe5fea7.mp4" poster="./assets/planet-mars.webp" aria-hidden="true"></video>
+        <div class="planet-poster is-active" data-planet="earth" data-poster="./assets/planet-earth.webp" style="background-image:url('/assets/planet-earth.webp')"></div>
+        <div class="planet-poster" data-planet="venus" data-poster="./assets/planet-venus.webp"></div>
+        <div class="planet-poster" data-planet="mars" data-poster="./assets/planet-mars.webp"></div>
       </div>
       <div class="planet-shade" aria-hidden="true"></div>
       <div class="planet-hero-content">
@@ -139,18 +140,12 @@
         <span class="planet-rule" aria-hidden="true"></span>
         <p class="planet-lede" id="planet-lede">Từ hành tinh xanh của chúng ta, bắt đầu hành trình khám phá khoa học qua năm không gian học tập tương tác của EduLab.</p>
         <div class="planet-choice-row">
-          <button class="planet-side planet-side-left" type="button" data-slot="left" data-planet="venus" aria-label="Khám phá Sao Kim">
-          <img data-planet="earth" class="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202005_3346cc4d-ec3b-44ab-825c-b18e49f5021a.png" alt="" width="2048" height="2048" decoding="async">
-          <img data-planet="venus" class="is-shown" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202012_640b239a-d08a-4200-adb2-741bbe129ac8.png" alt="" width="2048" height="2048" decoding="async">
-          <img data-planet="mars" class="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202018_3d559490-f613-4ed7-a3bb-3b7e9fc90fb8.png" alt="" width="2048" height="2048" decoding="async">
+          <button class="planet-side planet-side-left has-fallback" type="button" data-slot="left" data-planet="venus" aria-label="Khám phá Sao Kim (VENUS)">
           </button>
           <span class="planet-side-label planet-side-label-left" id="planet-left-label">VENUS</span>
           <a class="planet-primary-cta" href="#kham-pha-lab">KHÁM PHÁ CÁC LAB <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
           <span class="planet-side-label planet-side-label-right" id="planet-right-label">MARS</span>
-          <button class="planet-side planet-side-right" type="button" data-slot="right" data-planet="mars" aria-label="Khám phá Sao Hỏa">
-          <img data-planet="earth" class="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202005_3346cc4d-ec3b-44ab-825c-b18e49f5021a.png" alt="" width="2048" height="2048" decoding="async">
-          <img data-planet="venus" class="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202012_640b239a-d08a-4200-adb2-741bbe129ac8.png" alt="" width="2048" height="2048" decoding="async">
-          <img data-planet="mars" class="is-shown" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202018_3d559490-f613-4ed7-a3bb-3b7e9fc90fb8.png" alt="" width="2048" height="2048" decoding="async">
+          <button class="planet-side planet-side-right has-fallback" type="button" data-slot="right" data-planet="mars" aria-label="Khám phá Sao Hỏa (MARS)">
           </button>
         </div>
       </div>
@@ -204,7 +199,7 @@
         <div class="nexus-section-copy">
           <span class="eyebrow">02 / KNOWLEDGE GALAXY</span>
           <h2 class="section-title" id="nexus-heading">Tri thức luôn<br>chuyển động.</h2>
-          <p class="section-desc">Chạm vào từng quỹ đạo để gặp gỡ năm phòng Lab độc lập. Mỗi lựa chọn mở ra một hướng khám phá mới.</p>
+          <p class="section-desc">Chạm vào điểm sáng hoặc tên môn học để gặp gỡ năm phòng Lab độc lập. Mỗi lựa chọn mở ra một hướng khám phá mới.</p>
         </div>
         <div class="nexus-stage">
           <div class="nexus-viewport" id="nexus-viewport" role="group" aria-label="Mô hình tương tác 5 phòng Lab của EduLab">
@@ -295,7 +290,7 @@
                 <span class="nexus-hud-name" id="nexus-hud-name">EduLab Knowledge Nexus</span>
               </div>
               <p class="nexus-hud-desc" id="nexus-hud-desc">
-                Chọn một quỹ đạo hoặc tên môn học để tìm hướng khám phá của bạn.
+                Chọn một điểm sáng hoặc tên môn học để tìm hướng khám phá của bạn.
               </p>
             </div>
             <div class="nexus-hud-actions">
@@ -369,7 +364,7 @@
             </h3>
             <div class="faq-panel" id="faq-ans-3" role="region" aria-labelledby="faq-btn-3">
               <p>Trang chủ này không có tài khoản, không có biểu mẫu và mã nguồn của trang không chứa công cụ phân tích hay quảng cáo. Trình duyệt của bạn chỉ lưu tại chỗ hai lựa chọn: giao diện sáng/tối và chế độ giảm chuyển động. Bạn có thể xóa chúng bằng cách xóa dữ liệu trang web trong trình duyệt.</p>
-              <p>Khi tải trang, trình duyệt kết nối tới Cloudflare (nơi lưu trữ trang), Google Fonts (phông chữ) và một máy chủ CDN (hình ảnh, video hành tinh). Các dịch vụ này có thể ghi nhận thông tin kỹ thuật như địa chỉ IP theo chính sách riêng của họ.</p>
+              <p>Khi tải trang, trình duyệt kết nối tới Cloudflare (nơi lưu trữ trang) và Google Fonts (phông chữ). Các dịch vụ này có thể ghi nhận thông tin kỹ thuật như địa chỉ IP theo chính sách riêng của họ.</p>
             </div>
           </div>
 

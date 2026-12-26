@@ -6,7 +6,7 @@ EduLab Home là cổng điều hướng trung tâm cho năm website học tập 
 
 - Node.js `^20.19.0` hoặc `>=22.12.0` (đề xuất Node.js 22 LTS trở lên).
 - npm đi kèm Node.js.
-- Google Chrome để chạy bộ kiểm thử Playwright hiện tại.
+- Các browser Playwright Chromium/Chrome, Firefox và WebKit để chạy bộ kiểm thử đầy đủ.
 
 ## Cài đặt và chạy
 
@@ -27,11 +27,14 @@ npm run build
 npm run preview
 ```
 
-Kiểm tra tương tác thật trên Chrome:
+Kiểm tra tương tác thật trên ba browser engine:
 
 ```powershell
 npm run test:e2e
 ```
+
+Lệnh trên chạy ba project browser. Chỉ chạy Chrome: `npm run test:e2e -- --project=chromium`.
+Unit tests: `node --test tests/*.unit.mjs`. WebKit automation không thay thế kiểm tra Safari trên iPhone/iPad thật.
 
 Bộ kiểm thử tự mở Vite tại `http://127.0.0.1:5187/` (có thể tái sử dụng server sẵn có khi đặt `EDULAB_HOME_REUSE_SERVER=true`). Playwright dùng URL giả `https://example.org/chem` cho ChemLab và URL sai `::::` cho PhysicsLab trong môi trường kiểm thử để xác nhận trạng thái hợp lệ, thiếu và sai định dạng; các giá trị này chỉ nằm trong `playwright.config.js`, không phải cấu hình production. Kết quả Playwright mặc định nằm trong `test-results/` (có thể đổi bằng `EDULAB_HOME_TEST_OUTPUT_DIR`); ảnh bằng chứng lưu tại `EDULAB_HOME_QA_DIR` hoặc mặc định `test-results/visual-evidence/`. Các thư mục output này bị ignore và tách khỏi runtime assets.
 
@@ -46,20 +49,23 @@ EduLabHome/
 │   └── assets/
 │       ├── edulab-logo.png        (bản gốc chính thức)
 │       ├── edulab-logo-256.webp   (bản 256 px trang đang dùng)
-│       ├── planet-earth.webp
+│       ├── planets/               (texture hành tinh, 1024–4096 px)
+│       ├── planet-earth.webp      (poster dự phòng)
 │       ├── planet-mars.webp
 │       └── planet-venus.webp
 ├── docs/
 │   ├── CLEANUP_MANIFEST.md
 │   └── PROJECT_CONTEXT.md
 ├── scripts/
+│   ├── build-planet-maps.py
 │   ├── capture-visuals.mjs
 │   └── measure-performance.mjs
 ├── src/
 │   ├── main.js
 │   ├── data/
 │   │   ├── artwork.js
-│   │   └── labs.js
+│   │   ├── labs.js
+│   │   └── planets.js
 │   ├── modules/
 │   │   ├── animations.js
 │   │   ├── click-feedback.js
@@ -74,7 +80,10 @@ EduLabHome/
 │   │   ├── planet-hero.js
 │   │   └── theme.js
 │   ├── three/
-│   │   └── nexus-scene.js
+│   │   ├── nexus-scene.js
+│   │   ├── planet-assets.js
+│   │   ├── planet-quality.js
+│   │   └── planet-scene.js
 │   ├── styles/
 │   │   ├── main.css
 │   │   ├── planet-hero.css
@@ -90,8 +99,12 @@ EduLabHome/
 ├── playwright.config.js
 ├── tests/
 │   ├── evolution.spec.js
+│   ├── hero-helpers.js
 │   ├── home.spec.js
-│   └── motion.spec.js
+│   ├── motion.spec.js
+│   ├── planet-foundation.spec.js
+│   ├── planet-foundation.unit.mjs
+│   └── static-lab-links.unit.mjs
 └── vite.config.js
 ```
 
@@ -117,10 +130,10 @@ Không đưa thông tin bí mật vào biến `VITE_*`: các giá trị này đ�
 ## Giao diện và tùy chọn
 
 - Dark/Light mode lưu lựa chọn trong `localStorage` với khóa `edulab-theme`.
-- Hero chuyển giữa Trái Đất, Sao Kim và Sao Hỏa. Video chỉ tải khi cần; nếu video, poster hoặc ảnh hành tinh từ CDN lỗi, giao diện tự chuyển sang poster hoặc hình học CSS cục bộ mà không hiện biểu tượng ảnh hỏng.
+- Hero chuyển giữa ba sphere 3D Trái Đất, Sao Kim và Sao Hỏa bằng một renderer Three.js, không tải/phát video hay PNG hành tinh từ CDN. Mỗi sphere quay theo delta time quanh trục nghiêng riêng. Trái Đất và Sao Hỏa dùng bản đồ của NASA; tầng mây Sao Kim là minh họa dựng bằng thuật toán (nguồn: `docs/PROJECT_CONTEXT.md`, mục Nguồn texture). WebGL lỗi thì dùng poster/hình học CSS cục bộ; reduced motion giữ một frame 3D tĩnh, các nút vẫn hoạt động.
 - Knowledge Galaxy nằm trong mục Nexus, nạp Three.js khi gần khung nhìn; năm node nhỏ di chuyển trên quỹ đạo với đường nối và hạt ánh sáng. Khoảng cách camera được tính từ kích thước thật của quỹ đạo để Galaxy lấp đầy canvas ở mọi tỷ lệ màn hình. Nhãn HTML đứng yên để luôn đọc và chọn được, kể cả khi WebGL không sẵn sàng.
-- Living Universe dùng SVG/CSS cho minh họa từng môn, mục Thông tin và footer. `motion-controller.js` cung cấp `initializeMotionSystem()`, `pauseMotion()`, `resumeMotion()`, `toggleMotion()` và `getMotionState()` cho SVG/CSS, WebGL và video Hero. Motion tự chạy khi tải trang; trạng thái `edulab-motion=paused` cũ bị bỏ qua, còn lựa chọn `running` được chuyển sang preference mới. Tùy chọn “Giảm chuyển động trang trí” ở footer lưu bằng khóa `edulab-reduce-motion`; chế độ hệ thống được áp dụng khi người dùng chưa chọn preference riêng, đồng thời tab ẩn và section ngoài màn hình vẫn tạm dừng motion.
-- Media hành tinh dùng URL từ tài liệu tham chiếu do người dùng cung cấp. Cần xác nhận quyền sử dụng và tính ổn định của CDN trước khi phát hành công khai.
+- Living Universe dùng SVG/CSS cho minh họa từng môn, mục Thông tin và footer. `motion-controller.js` cung cấp `initializeMotionSystem()`, `pauseMotion()`, `resumeMotion()`, `toggleMotion()` và `getMotionState()` cho SVG/CSS và hai scene WebGL độc lập. Motion tự chạy khi tải trang; trạng thái `edulab-motion=paused` cũ bị bỏ qua, còn lựa chọn `running` được chuyển sang preference mới. Tùy chọn “Giảm chuyển động trang trí” ở footer lưu bằng khóa `edulab-reduce-motion`; chế độ hệ thống được áp dụng khi người dùng chưa chọn preference riêng, đồng thời tab ẩn và section ngoài màn hình vẫn tạm dừng motion.
+- Các module Hero: `src/data/planets.js` (định nghĩa/camera/đèn), `src/three/planet-assets.js` (model/material/texture), `planet-quality.js` (HIGH/BALANCED/LITE), `planet-scene.js` (renderer/lifecycle), `src/modules/planet-hero.js` (UI và motion). Texture mới phải khai báo equirectangular 2:1; không bọc poster/cutout phẳng lên sphere. Dựng lại texture bằng `scripts/build-planet-maps.py`.
 - `src/data/labs.js` là nguồn dữ liệu Lab; `src/modules/` chứa các hành vi theo trách nhiệm; `src/utils/helpers.js` chứa tiện ích dùng chung.
 - Các tệp style được nạp theo thứ tự design tokens, style nền tảng, responsive overrides, Hero SpaceEdu, `living-universe.css`, rồi `premium.css` (mục Thông tin & Chính sách và lớp motion bổ sung) và cuối cùng `evolution.css` (hạt Hero, tilt thẻ Lab, phản hồi click, scroll storytelling, giao diện Thông tin/footer).
 - Vite đưa URL Lab hợp lệ trực tiếp vào HTML build. Vì vậy nội dung và liên kết cốt lõi vẫn dùng được khi JavaScript bị tắt; JavaScript chỉ nâng cấp chúng thành Nexus, accordion và trạng thái tương tác đầy đủ. Khi không có JavaScript, mọi câu trả lời ở mục Thông tin đều hiển thị sẵn.
@@ -138,7 +151,7 @@ Cloudflare Pages build trực tiếp từ source: đặt **Build command** là `
 
 ## QA và motion regression
 
-`tests/motion.spec.js` lấy giá trị transform/SVG tại 0, 2 và 5 giây sau entrance, kiểm tra desktop/mobile, auto-start, preference giảm motion, focus và frame WebGL. Hero được quan sát liên tục 10 giây không cần nút Play. Bộ regression còn kiểm tra 12 chiều rộng từ 320 đến 2560px, CDN failure, JavaScript disabled và WebGL context loss.
+`tests/motion.spec.js` lấy giá trị transform/SVG tại 0, 2 và 5 giây sau entrance, kiểm tra desktop/mobile, auto-start, preference giảm motion, focus và frame WebGL. Hero được quan sát liên tục 10 giây không cần nút Play. `tests/planet-foundation.spec.js` kiểm tra cold resume, teardown/reinit, texture lỗi, context loss thật, quality LITE, menu contrast và HUD tablet. Bộ regression còn kiểm tra responsive từ320 đến2560px, poster failure, JavaScript disabled và việc không còn request video/CDN hành tinh.
 
 Chạy Vite tại port 5188 để tạo ảnh:
 

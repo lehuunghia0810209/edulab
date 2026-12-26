@@ -132,11 +132,6 @@ main > .section.motion-running::after { opacity: .9; animation-play-state: runni
 @keyframes hero-recede { to { opacity: .12; transform: translateY(-36px); } }
 @keyframes hero-depth { to { transform: scale(1.08); } }
 
-/* The side planets float only while the hero is on screen and motion is allowed
-   (they used to keep animating off screen and under reduced motion). */
-.planet-side img.is-shown { animation-play-state: paused; }
-.planet-hero.motion-running .planet-side img.is-shown { animation-play-state: running; }
-
 /* ---------- Footer links draw their underline ---------- */
 .footer-links a { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size var(--motion-base) var(--e-expo), color var(--motion-fast) var(--e-std), transform var(--motion-fast) var(--e-std); }
 .footer-links a:hover, .footer-links a:focus-visible { background-size: 100% 1px; }

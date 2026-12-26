@@ -1,5 +1,13 @@
 let toastTimer = null;
 
+// Moving a window to another screen changes the pixel ratio without a resize event.
+export function onPixelRatioChange(callback, signal) {
+  window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', function() {
+    callback();
+    onPixelRatioChange(callback, signal);
+  }, { once: true, signal });
+}
+
 export function showStatusToast(message) {
   const toast = document.getElementById('status-toast');
   if (!toast) return;
@@ -22,6 +30,11 @@ export function createLabActionElement(lab, compact, label) {
     if (compact) link.style.padding = '10px 18px';
     const span = document.createElement('span');
     span.textContent = label || (compact ? 'Xem Lab' : 'Khám phá Lab');
+    // The visible text is the same on every card, so screen readers also get the Lab and the new-tab notice.
+    const context = document.createElement('span');
+    context.className = 'sr-only';
+    context.textContent = ' ' + lab.name + ' — ' + lab.subject + ' (mở trong tab mới)';
+    span.appendChild(context);
     link.appendChild(span);
     return link;
   } else {

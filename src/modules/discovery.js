@@ -90,6 +90,10 @@ function createFooterProductItem(product) {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.textContent = label;
+    const note = document.createElement('span');
+    note.className = 'sr-only';
+    note.textContent = ' (mở trong tab mới)';
+    a.appendChild(note);
     li.appendChild(a);
   } else {
     const btn = document.createElement('button');

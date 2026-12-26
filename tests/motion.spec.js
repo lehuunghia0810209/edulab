@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { writeFile, mkdir } from 'node:fs/promises';
+import { readPlanetScene } from './hero-helpers.js';
 
 const samples = [
-  ['chem', '.lab-card[data-lab="chemlab"] .molecule-drift'],
-  ['physics', '.lab-card[data-lab="physicslab"] .pendulum'],
-  ['math', '.lab-card[data-lab="mathlab"] .geometry-turn'],
-  ['biology', '.lab-card[data-lab="biolab"] .dna-rung'],
-  ['it', '.lab-card[data-lab="itlab"] .data-travel'],
+  ['chem', '.lab-card[data-lab="chemlab"] .art-electrons'],
+  ['physics', '.lab-card[data-lab="physicslab"] .art-mass'],
+  ['math', '.lab-card[data-lab="mathlab"] .art-runner'],
+  ['biology', '.lab-card[data-lab="biolab"] .art-runner'],
+  ['it', '.lab-card[data-lab="itlab"] .art-runner'],
   ['faq', '#faq .motif-orbit'],
   ['footer', '.site-footer .motif-orbit'],
 ];
@@ -65,7 +66,7 @@ test('motion starts automatically, ignores the old pause key and never duplicate
   await page.goto('/');
   const api=await page.evaluate(async()=>Object.keys(await import('/src/modules/motion-controller.js')));
   expect(api).toEqual(expect.arrayContaining(['initializeMotionSystem','pauseMotion','resumeMotion','toggleMotion','getMotionState']));
-  const graphic=page.locator('.lab-card[data-lab="chemlab"] .molecule-drift');
+  const graphic=page.locator('.lab-card[data-lab="chemlab"] .art-electrons').first();
   await graphic.evaluate(element => element.closest('.lab-card').scrollIntoView({block:'center',behavior:'instant'}));
   await expect(graphic).toHaveCSS('animation-play-state','running');
   await expect(page.locator('#motion-toggle')).toHaveCount(0);
@@ -123,7 +124,7 @@ test('motion starts automatically, ignores the old pause key and never duplicate
 test('reduced motion pauses decoration without disabling functional controls', async ({ page }) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');
-  const graphic=page.locator('.lab-card[data-lab="chemlab"] .molecule-drift');
+  const graphic=page.locator('.lab-card[data-lab="chemlab"] .art-electrons').first();
   await graphic.evaluate(element => element.closest('.lab-card').scrollIntoView({block:'center',behavior:'instant'}));
   await expect(graphic).toHaveCSS('animation-play-state','paused');
   await expect(page.locator('html')).toHaveAttribute('data-motion','off');
@@ -144,10 +145,9 @@ test('legacy running remains an explicit opt-in when the visible control is remo
   await expect(page.locator('html')).toHaveAttribute('data-motion','on');
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
   expect(await page.evaluate(()=>localStorage.getItem('edulab-reduce-motion'))).toBe('false');
-  const video=page.locator('video[data-planet="earth"]');
-  await expect(video).toHaveClass(/is-playing/);
-  await expect(video).toHaveJSProperty('paused',false);
-  for (const selector of ['.molecule-drift','#faq .motif-orbit']) {
+  await expect(page.locator('.planet-canvas')).toBeVisible();
+  await expect.poll(async () => (await readPlanetScene(page))?.running).toBe(true);
+  for (const selector of ['.art-electrons','#faq .motif-orbit']) {
     const artwork=page.locator(selector).first();
     await artwork.evaluate(element => element.scrollIntoView({block:'center',behavior:'instant'}));
     await expect(artwork).toHaveCSS('animation-play-state','running');
@@ -163,45 +163,86 @@ test('legacy running remains an explicit opt-in when the visible control is remo
   await page.locator('#theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-motion','on');
   await page.locator('.planet-side-left').click();
-  await expect(page.locator('video[data-planet="venus"]')).toHaveClass(/is-playing/);
+  await expect.poll(async () => (await readPlanetScene(page))?.selected).toBe('venus');
   await page.locator('.planet-side-right').click();
-  await expect(page.locator('video[data-planet="mars"]')).toHaveClass(/is-playing/);
+  await expect.poll(async () => (await readPlanetScene(page))?.selected).toBe('mars');
   await page.locator('.planet-side-left').click();
-  await expect(video).toHaveClass(/is-playing/);
+  await expect.poll(async () => (await readPlanetScene(page))?.selected).toBe('earth');
   for (const [width,height] of [[390,844],[320,700]]) {
     await page.setViewportSize({width,height});
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-motion','on');
-    await expect(page.locator('video[data-planet="earth"]')).toHaveClass(/is-playing/);
+    await expect.poll(async () => (await readPlanetScene(page))?.running).toBe(true);
   }
   await page.evaluate(()=>localStorage.setItem('edulab-reduce-motion','true'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-motion','off');
   await expect(page.locator('#reduce-motion-setting')).toBeChecked();
-  await expect(page.locator('video[data-planet="earth"]')).toHaveJSProperty('paused',true);
+  await expect.poll(async () => (await readPlanetScene(page))?.running).toBe(false);
   expect(errors).toEqual([]);
 });
 
-test('Hero planets keep moving for ten seconds without a Play control', async ({ page }) => {
+test('Hero spheres rotate independently for ten seconds without a Play control', async ({ page }) => {
   test.setTimeout(30000);
   await page.setViewportSize({width:1440,height:900});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/');
   await expect(page.locator('#motion-toggle')).toHaveCount(0);
-  const video=page.locator('video[data-planet="earth"]');
-  await expect(video).toHaveClass(/is-playing/);
-  await expect(video).toHaveCSS('opacity','1');
-  expect(await video.evaluate(element=>({rate:element.playbackRate,width:element.videoWidth,height:element.videoHeight}))).toEqual({rate:1,width:1276,height:720});
-  const sides=page.locator('.planet-side img.is-shown');
-  await expect(sides).toHaveCount(2);
-  const initial=await sides.evaluateAll(elements=>elements.map(element=>getComputedStyle(element).transform));
-  const initialTime=await video.evaluate(element=>element.currentTime);
+  await expect(page.locator('.planet-canvas')).toBeVisible();
+  await expect.poll(async () => (await readPlanetScene(page))?.running).toBe(true);
+  // Each planet reaches the GPU when its maps arrive; the resource baseline starts once all three are in.
+  await expect.poll(async () => Object.values((await readPlanetScene(page)).bodies).every(body => body.assetState === 'loaded'), { timeout: 12000 }).toBe(true);
+  const initial = await readPlanetScene(page);
   await page.waitForTimeout(5000);
-  expect(await sides.evaluateAll(elements=>elements.map(element=>getComputedStyle(element).transform))).not.toEqual(initial);
-  expect(await video.evaluate(element=>element.currentTime)).not.toBe(initialTime);
+  const halfway = await readPlanetScene(page);
+  for (const id of ['earth', 'venus', 'mars']) expect(halfway.bodies[id].rotation).not.toBe(initial.bodies[id].rotation);
   await page.waitForTimeout(5000);
-  await expect(video).toHaveJSProperty('paused',false);
-  await expect(page.locator('html')).toHaveAttribute('data-motion','on');
+  const final = await readPlanetScene(page);
+  for (const id of ['earth', 'venus', 'mars']) expect(final.bodies[id].rotation).not.toBe(halfway.bodies[id].rotation);
+  expect(final.running).toBe(true);
+  expect(final.resources.geometries).toBe(initial.resources.geometries);
+  await expect(page.locator('.planet-canvas')).toHaveCount(1);
+  await expect(page.locator('video')).toHaveCount(0);
+});
+
+test('visibility reports delivered in one batch leave every loop in the latest state', async ({ page }) => {
+  // A busy main thread makes browsers hand over several reports for one element in a single call, oldest first.
+  await page.addInitScript(() => {
+    const Native = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Native {
+      constructor(callback, options) {
+        let batch = [], timer = 0;
+        super((entries, observer) => {
+          batch.push(...entries);
+          timer ||= setTimeout(() => { const all = batch; batch = []; timer = 0; callback(all, observer); }, 400);
+        }, options);
+      }
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect.poll(async () => (await readPlanetScene(page))?.running).toBe(true);
+  await expect(page.locator('.hero-particles')).toHaveClass(/is-running/);
+  const bounce = (away, back) => page.evaluate(async positions => {
+    for (const top of positions) {
+      scrollTo({ top, behavior: 'instant' });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+  }, [away, back]);
+  await bounce(2600, 0);
+  await page.waitForTimeout(600);
+  expect((await readPlanetScene(page)).running).toBe(true);
+  await expect(page.locator('.hero-particles')).toHaveClass(/is-running/);
+
+  const top = await page.locator('#nexus-viewport').evaluate(element => element.getBoundingClientRect().top + scrollY - 100);
+  await page.evaluate(value => scrollTo({ top: value, behavior: 'instant' }), top);
+  const node = page.locator('.nexus-node[data-lab="itlab"]');
+  await expect.poll(() => node.getAttribute('data-canvas-point')).toBeTruthy();
+  await page.waitForTimeout(600);
+  await bounce(0, top);
+  await page.waitForTimeout(600);
+  const point = await node.getAttribute('data-canvas-point');
+  await expect(node).not.toHaveAttribute('data-canvas-point', point);
 });
 
 test('Nexus renders distinct frames and maintains one canvas through pause and selection', async ({ page }) => {

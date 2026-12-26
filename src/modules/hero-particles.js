@@ -1,4 +1,5 @@
 import { getMotionState } from './motion-controller.js';
+import { onPixelRatioChange } from '../utils/helpers.js';
 
 // Interactive particle field behind the hero copy: a sparse constellation that drifts,
 // eases away from the pointer and bursts on a click on empty sky. One 2D canvas, one rAF
@@ -11,7 +12,7 @@ export function initHeroParticles() {
   if (!hero || typeof HTMLCanvasElement === 'undefined') return () => {};
   // Phones and touch screens have no hover for the field to answer, and measured with 4x CPU
   // throttling the canvas start-up alone cost ~340ms of long tasks, so they keep the plain
-  // hero (video planets, starfield, all controls) and skip the field.
+  // hero (3D planets and all controls) and skip the field.
   if (window.innerWidth < 768 || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return () => {};
   // Creating a 2D context has a one-time start-up cost, so the whole field is built only
   // after the page has loaded and gone idle; it never competes with the hero entrance.
@@ -46,6 +47,7 @@ function setupParticles(hero) {
   let visible = true;
   let compact = false;
   let tick = 0;
+  let due = 0;
 
   function seed() {
     const rect = hero.getBoundingClientRect();
@@ -174,6 +176,9 @@ function setupParticles(hero) {
 
   function loop(time) {
     frame = requestAnimationFrame(loop);
+    // One step is 1/60 s; without this cap the field runs over twice as fast on a 144 Hz screen.
+    if (time < due - 2) return;
+    due = Math.max(due, time - 1000 / 60) + 1000 / 60;
     if (isStill()) {
       if ((tick = (tick + 1) % 2) !== 0) return;
       if (!particles.some(p => p.life !== Infinity)) {
@@ -228,16 +233,19 @@ function setupParticles(hero) {
   document.addEventListener('edulab:motion-change', sync, { signal: events.signal });
 
   const observer = new IntersectionObserver(entries => {
-    visible = entries[0].isIntersecting;
+    visible = entries.at(-1).isIntersecting;
     sync();
   }, { threshold: 0 });
   observer.observe(hero);
+  // The loop stops itself on narrow screens, so a new size has to start it again.
+  function reseed() { seed(); sync(); }
   let resizeFrame = 0;
   const resizeObserver = new ResizeObserver(() => {
     cancelAnimationFrame(resizeFrame);
-    resizeFrame = requestAnimationFrame(seed);
+    resizeFrame = requestAnimationFrame(reseed);
   });
   resizeObserver.observe(hero);
+  onPixelRatioChange(reseed, events.signal);
   seed();
   sync();
 

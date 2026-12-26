@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
+import { readPlanetScene } from './hero-helpers.js';
 
 const screenshotDir = process.env.EDULAB_HOME_QA_DIR || 'test-results/visual-evidence';
 test.beforeAll(async () => mkdir(screenshotDir, { recursive: true }));
@@ -83,6 +84,117 @@ test('mobile navigation survives Escape and resize', async ({ page }) => {
   await expect(burger).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(nav).toHaveAttribute('inert');
+});
+
+test('the logo closes the open mobile menu before returning to the top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#nexus');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+  await page.locator('#burger-btn').click();
+  await expect(page.locator('main')).toHaveAttribute('inert');
+  await page.locator('.site-header .brand-link').click();
+  await expect(page.locator('#burger-btn')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('main')).not.toHaveAttribute('inert');
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(20);
+});
+
+test('exactly one navigation link is announced as the current section', async ({ page }) => {
+  await page.goto('/');
+  for (const id of ['top', 'nexus', 'faq']) {
+    await page.evaluate(hash => { location.hash = hash; }, id);
+    await expect(page.locator(`.nav-link[data-nav-section="${id}"]`)).toHaveAttribute('aria-current', 'location');
+    await expect(page.locator('.nav-link[aria-current]')).toHaveCount(1);
+  }
+});
+
+test('the Hero copy and header stay visible when the application script cannot load', async ({ page }) => {
+  await page.route('**/src/main.js*', route => route.abort());
+  await page.goto('/');
+  await expect(page.locator('html')).not.toHaveClass(/anim/);
+  for (const selector of ['.brand-link', '.planet-primary-cta', '#planet-lede']) await expect(page.locator(selector).first()).toHaveCSS('opacity', '1');
+  expect(await page.locator('#planet-title-text').evaluate(element => element.getBoundingClientRect().bottom - element.parentElement.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
+});
+
+test('the skip link is readable in both themes', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.skip-link').focus();
+  await expect(page.locator('.skip-link')).toBeInViewport();
+  for (const theme of ['dark', 'light']) {
+    const ratio = await page.locator('.skip-link').evaluate((element, name) => {
+      document.documentElement.dataset.theme = name;
+      const luminance = colour => colour.match(/[\d.]+/g).slice(0, 3).map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4).reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
+      const [low, high] = [getComputedStyle(element).color, getComputedStyle(element).backgroundColor].map(luminance).sort((a, b) => a - b);
+      return (high + .05) / (low + .05);
+    }, theme);
+    expect(ratio, theme).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('links and planet buttons name their target, and new tabs are announced', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.lab-card').getByRole('link', { name: /^Xem Lab ChemLab — Hóa học \(mở trong tab mới\)$/ })).toHaveCount(1);
+  const links = await page.locator('a[target="_blank"]').evaluateAll(all => all.map(link => link.textContent.replace(/\s+/g, ' ')));
+  expect(links.length).toBeGreaterThan(5);
+  expect(links.filter(text => !text.includes('mở trong tab mới'))).toEqual([]);
+  // Voice control users say the visible label, also after the planets change places.
+  for (let step = 0; step < 3; step += 1) {
+    for (const side of ['left', 'right']) {
+      const label = await page.locator(`#planet-${side}-label`).textContent();
+      await expect(page.locator(`.planet-side-${side}`)).toHaveAttribute('aria-label', new RegExp(label));
+    }
+    await page.locator('.planet-side-right').click();
+  }
+});
+
+test('the fallback Nexus never stays tilted after the pointer leaves', async ({ page, browserName }) => {
+  await page.addInitScript(() => { window.WebGLRenderingContext = undefined; });
+  await page.goto('/');
+  const viewport = page.locator('#nexus-viewport');
+  test.skip(!(await page.evaluate(() => matchMedia('(pointer: fine)').matches)), `${browserName} has no fine pointer here.`);
+  await viewport.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  const move = leave => viewport.evaluate(async (element, leaves) => {
+    const { left, top } = element.getBoundingClientRect();
+    element.dispatchEvent(new PointerEvent('pointermove', { clientX: left + 10, clientY: top + 10 }));
+    if (leaves) element.dispatchEvent(new PointerEvent('pointerleave'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return element.style.transform;
+  }, leave);
+  expect(await move(false)).toContain('rotate');
+  expect(await move(true)).toBe('');
+  expect(await move(false)).toContain('rotate');
+  // Turning motion off under a resting pointer must level it as well.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await expect.poll(() => viewport.evaluate(element => element.style.transform)).toBe('');
+});
+
+test('a reload in the middle of the page shows the scrolled header, progress and back to top', async ({ page }) => {
+  await page.goto('/');
+  for (let round = 0; round < 3; round += 1) {
+    await page.evaluate(() => scrollTo({ top: 2000, behavior: 'instant' }));
+    await page.waitForTimeout(200);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1500);
+    await expect(page.locator('#site-header')).toHaveClass(/is-scrolled/);
+    await expect(page.locator('#back-to-top')).toHaveClass(/is-shown/);
+    expect(await page.locator('#scroll-progress').evaluate(bar => new DOMMatrix(getComputedStyle(bar).transform).a)).toBeGreaterThan(.2);
+  }
+});
+
+test('leaving a Nexus selection by keyboard returns focus to that Lab', async ({ page }) => {
+  await page.goto('/');
+  const node = page.locator('.nexus-node[data-lab="biolab"]');
+  for (const control of ['#nexus-reset-btn', '#nexus-core-btn']) {
+    await node.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#nexus-hud-name')).toHaveText('BioLab');
+    await page.locator(control).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#nexus-hud-name')).toHaveText('EduLab Knowledge Nexus');
+    await expect(node).toBeFocused();
+  }
 });
 
 test('Nexus selection, reset, raycast and fallback controls', async ({ page }) => {
@@ -195,6 +307,30 @@ test('WebGL context loss retains fallback and restores the scene', async ({ page
   await expect(page.locator('.nexus-viewport')).toHaveClass(/has-webgl/);
 });
 
+test('a real Nexus context loss is survived repeatedly with one live scene', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#nexus-viewport').scrollIntoViewIfNeeded();
+  const viewport = page.locator('.nexus-viewport');
+  for (let round = 0; round < 3; round += 1) {
+    await expect(viewport).toHaveClass(/has-webgl/);
+    const supported = await page.locator('.nexus-canvas').evaluate(canvas => {
+      (window.qaNexusCanvases ||= []).push(canvas);
+      window.qaNexusContext = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+      window.qaNexusContext?.loseContext();
+      return Boolean(window.qaNexusContext);
+    });
+    test.skip(!supported, 'This engine does not expose WEBGL_lose_context.');
+    await expect(viewport).not.toHaveClass(/has-webgl/);
+    await page.evaluate(() => window.qaNexusContext.restoreContext());
+  }
+  await expect(viewport).toHaveClass(/has-webgl/);
+  await expect(page.locator('.nexus-canvas')).toHaveCount(1);
+  // Browsers cap live contexts; ones left behind here would in the end take the Hero's.
+  await expect.poll(() => page.evaluate(() => window.qaNexusCanvases.filter(canvas => !canvas.getContext('webgl2').isContextLost()).length)).toBe(0);
+  const node = page.locator('.nexus-node[data-lab="itlab"]'), point = await node.getAttribute('data-canvas-point');
+  await expect(node).not.toHaveAttribute('data-canvas-point', point);
+});
+
 test('reduced motion, responsive widths and screenshots', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 320, height: 700 });
@@ -212,7 +348,7 @@ test('reduced motion, responsive widths and screenshots', async ({ page }) => {
   }
   await page.locator('.nexus-node[data-lab="mathlab"]').click();
   await expect(page.locator('#nexus-hud-name')).toHaveText('MathLab');
-  await expect(page.locator('.planet-sky video').first()).toHaveJSProperty('paused', true);
+  await expect.poll(async () => (await readPlanetScene(page))?.running).toBe(false);
 });
 
 test('normal motion visual states', async ({ page }) => {
@@ -248,21 +384,22 @@ test('planet switcher is reversible and keeps labels, artwork and media in sync'
   const left = hero.locator('.planet-side-left');
   const right = hero.locator('.planet-side-right');
   const assertState = async (featured, leftPlanet, rightPlanet) => {
-    await expect(hero).toHaveAttribute('data-featured', featured);
-    await expect(hero.locator('.planet-title')).toHaveText(featured.toUpperCase());
-    await expect(left).toHaveAttribute('data-planet', leftPlanet);
-    await expect(right).toHaveAttribute('data-planet', rightPlanet);
-    await expect(left.locator('img.is-shown')).toHaveAttribute('data-planet', leftPlanet);
-    await expect(right.locator('img.is-shown')).toHaveAttribute('data-planet', rightPlanet);
-    await expect(hero.locator('.planet-poster.is-active')).toHaveAttribute('data-planet', featured);
-    await expect(hero.locator('#planet-left-label')).toHaveText(leftPlanet.toUpperCase());
-    await expect(hero.locator('#planet-right-label')).toHaveText(rightPlanet.toUpperCase());
-    expect(await page.evaluate(() => scrollX)).toBe(0);
-    expect(await hero.evaluate(element => element.scrollLeft)).toBe(0);
-    expect(await hero.locator('video').evaluateAll(elements => elements.filter(video => !video.paused).length)).toBeLessThanOrEqual(1);
+    await expect.poll(() => hero.evaluate(element => ({
+      featured: element.dataset.featured,
+      title: element.querySelector('.planet-title').textContent.trim(),
+      left: element.querySelector('.planet-side-left').dataset.planet,
+      right: element.querySelector('.planet-side-right').dataset.planet,
+      posters: [...element.querySelectorAll('.planet-poster.is-active')].map(poster => poster.dataset.planet),
+      leftLabel: element.querySelector('#planet-left-label').textContent,
+      rightLabel: element.querySelector('#planet-right-label').textContent,
+      scrollX, scrollLeft: element.scrollLeft,
+      canvases: element.querySelectorAll('.planet-canvas').length,
+    }))).toEqual({ featured, title: featured.toUpperCase(), left: leftPlanet, right: rightPlanet,
+      posters: [featured], leftLabel: leftPlanet.toUpperCase(), rightLabel: rightPlanet.toUpperCase(), scrollX: 0, scrollLeft: 0, canvases: 1 });
+    await expect.poll(async () => (await readPlanetScene(page))?.selected).toBe(featured);
   };
   await assertState('earth', 'venus', 'mars');
-  await expect(hero.locator('video[src]')).toHaveCount(1);
+  await expect(hero.locator('.planet-canvas')).toHaveCount(1);
   await page.waitForTimeout(2200);
   await hero.screenshot({ path: `${screenshotDir}/planet-earth.png` });
   await right.click();
@@ -281,7 +418,7 @@ test('planet switcher is reversible and keeps labels, artwork and media in sync'
   await assertState('venus', 'earth', 'mars');
   await left.click();
   await assertState('earth', 'venus', 'mars');
-  expect(await hero.locator('video.is-playing').count()).toBeLessThanOrEqual(1);
+  await expect(hero.locator('.planet-canvas')).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await right.focus();
   await page.keyboard.press('Enter');
@@ -293,16 +430,16 @@ test('planet switcher is reversible and keeps labels, artwork and media in sync'
   await assertState('earth', 'venus', 'mars');
 });
 
-test('planet poster and controls survive video failure and reduced motion', async ({ page }) => {
-  await page.route('**/*hf_20260827_202133_*.png', route => route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#173b43"/></svg>'}));
-  await page.route('**/*.mp4', route => route.abort());
+test('planet poster and controls survive unavailable WebGL and reduced motion', async ({ page }) => {
+  await page.addInitScript(() => { window.WebGLRenderingContext = undefined; });
   await page.goto('/');
   await page.getByRole('button', { name: 'Khám phá Sao Kim' }).click();
   await expect(page.locator('.planet-poster.is-active')).toHaveAttribute('data-planet', 'venus');
   await expect(page.locator('.planet-poster.is-active')).toHaveCSS('opacity', '1');
   await expect(page.locator('.planet-title')).toHaveText('VENUS');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.locator('.planet-sky video').first()).toHaveJSProperty('paused', true);
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await expect(page.locator('.planet-canvas')).toHaveCount(0);
   await expect(page.locator('.planet-primary-cta')).toBeVisible();
   await page.locator('.planet-primary-cta').click();
   await expect(page).toHaveURL(/#kham-pha-lab$/);
@@ -320,7 +457,8 @@ test('rapid planet switching settles on the last requested state', async ({ page
   await hero.locator('.planet-side-right').click();
   await expect(hero).toHaveAttribute('data-featured', 'mars');
   await expect(hero.locator('.planet-poster.is-active')).toHaveCount(1);
-  expect(await hero.locator('video').evaluateAll(videos => videos.filter(video => !video.paused).length)).toBeLessThanOrEqual(1);
+  await expect.poll(async () => (await readPlanetScene(page))?.selected).toBe('mars');
+  await expect(hero.locator('.planet-canvas')).toHaveCount(1);
 });
 
 test('poster failure activates the geometric hero fallback', async ({ page }) => {
@@ -331,8 +469,8 @@ test('poster failure activates the geometric hero fallback', async ({ page }) =>
   await expect(page.locator('.planet-primary-cta')).toBeVisible();
 });
 
-test('cutout failure activates recognizable side planet fallbacks', async ({ page }) => {
-  await page.route(/.*hf_20260827_2020(05|12|18)_.*\.png/, route => route.abort());
+test('unavailable WebGL keeps recognizable side planet fallbacks', async ({ page }) => {
+  await page.addInitScript(() => { window.WebGLRenderingContext = undefined; });
   await page.goto('/');
   await expect(page.locator('.planet-side.has-fallback')).toHaveCount(2);
   await page.locator('.planet-side-right').click();
@@ -362,15 +500,17 @@ test('planet controls support keyboard activation', async ({ page }) => {
   await expect(page.locator('.planet-title')).toHaveText('MARS');
 });
 
-test('page supports 200 percent pinch zoom and equivalent layout reflow', async ({ page }) => {
+test('page supports 200 percent pinch zoom and equivalent layout reflow', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
+  if (browserName === 'chromium') {
   const client = await page.context().newCDPSession(page);
   await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
   await expect(page.locator('.planet-primary-cta')).toBeVisible();
   await page.locator('#kham-pha-lab').scrollIntoViewIfNeeded();
   await expect(page.locator('.lab-card').first()).toBeVisible();
   await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+  }
   // 1440px at 200% browser zoom has a 720 CSS pixel layout viewport.
   await page.setViewportSize({ width: 720, height: 450 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
@@ -380,10 +520,48 @@ test('page supports 200 percent pinch zoom and equivalent layout reflow', async 
 test('every Lab keeps artwork, status and one safe action', async ({ page }) => {
   await page.goto('/');
   for (const card of await page.locator('.lab-card').all()) {
-    await expect(card.locator('.lab-artwork-box svg')).toHaveCount(1);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.locator('.lab-artwork-box svg')).toBeVisible();
+    expect(await card.locator('.lab-artwork-box svg').innerHTML()).not.toMatch(/NaN|undefined/);
     await expect(card.locator('.lab-status-pill')).toBeVisible();
     await expect(card.locator('.lab-card-footer').locator('a, button')).toHaveCount(1);
   }
+});
+
+test('Lab artwork stays inside its card at every layout width', async ({ page }) => {
+  await page.goto('/');
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const outside = await page.locator('.lab-card').evaluateAll(cards => cards.filter(card => {
+      const frame = card.getBoundingClientRect();
+      const box = card.querySelector('.lab-artwork-box svg').getBoundingClientRect();
+      return box.width < 150 || box.left < frame.left - 1 || box.right > frame.right + 1;
+    }).map(card => card.dataset.lab));
+    expect(outside, `artwork outside its card at ${width}px`).toEqual([]);
+  }
+});
+
+test('the first section heading appears on a phone as soon as it scrolls into view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.evaluate(() => {
+    const hero = document.querySelector('.planet-hero').getBoundingClientRect();
+    window.scrollTo({ top: hero.bottom + scrollY - innerHeight * .6, behavior: 'instant' });
+  });
+  await expect(page.locator('#kham-pha-lab .section-header-row')).toHaveCSS('opacity', '1');
+});
+
+test('the Hero introduction is readable during the entrance', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.ledeOpacity = [];
+    new MutationObserver(() => {
+      const lede = document.getElementById('planet-lede');
+      if (lede && document.documentElement.classList.contains('anim')) window.ledeOpacity.push(getComputedStyle(lede).opacity);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.ledeOpacity.length)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => [...new Set(window.ledeOpacity)])).toEqual(['1']);
 });
 
 test('major sections resolve their individual reveal states', async ({ page }) => {
@@ -396,8 +574,8 @@ test('major sections resolve their individual reveal states', async ({ page }) =
   }
 });
 
-test('all hero media can fail without broken-image UI', async ({ page }) => {
-  await page.route('https://d8j0ntlcm91z4.cloudfront.net/**', route => route.abort());
+test('all Hero fallback media can fail without broken-image UI', async ({ page }) => {
+  await page.addInitScript(() => { window.WebGLRenderingContext = undefined; });
   await page.route('**/assets/planet-*.webp', route => route.abort());
   await page.goto('/');
   await expect(page.locator('.planet-hero')).toHaveClass(/has-poster-fallback/);
@@ -502,14 +680,32 @@ async function measureGalaxyCentres(page, scale) {
     const start = [purple.reduce((s, p) => s + p[0], 0) / purple.length, purple.reduce((s, p) => s + p[1], 0) / purple.length];
     const orbit = ellipse(purple, start);
     const unit = orbit.rx / 3.65;
-    const white = select((dr, dg, db, r) => r > 235 && dr + bg[0] > 235 && dg + bg[1] > 235 && db + bg[2] > 235);
-    const disc = [white.reduce((s, p) => s + p[0], 0) / white.length, white.reduce((s, p) => s + p[1], 0) / white.length];
+    // Lab labels can also be >235 in Firefox. Isolate the badge's connected white field before fitting its rendered border.
+    const mask = new Uint8Array(canvas.width * canvas.height);
+    for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4] > 235 && px[i * 4 + 1] > 235 && px[i * 4 + 2] > 235 ? 1 : 0;
+    const queue = new Int32Array(mask.length);
+    let largest = { count: 0, x: 0, y: 0 };
+    for (let start = 0; start < mask.length; start++) {
+      if (!mask[start]) continue;
+      let read = 0, end = 1, x = 0, y = 0;
+      queue[0] = start;
+      mask[start] = 0;
+      while (read < end) {
+        const point = queue[read++], column = point % canvas.width;
+        x += column; y += Math.floor(point / canvas.width);
+        for (const next of [column > 0 ? point - 1 : -1, column + 1 < canvas.width ? point + 1 : -1, point - canvas.width, point + canvas.width]) {
+          if (next >= 0 && next < mask.length && mask[next]) { mask[next] = 0; queue[end++] = next; }
+        }
+      }
+      if (end > largest.count) largest = { count: end, x, y };
+    }
+    const disc = [largest.x / largest.count / scale, largest.y / largest.count / scale];
     return { badge: ring(disc, .5 * unit, .66 * unit), core: ring(orbit.centre, .88 * unit, 1.03 * unit), orbit: orbit.centre };
   }, { data: png.toString('base64'), scale, nodes });
 }
 
-test('Knowledge Galaxy core, badge and orbits share one rendered centre', async ({ browser }) => {
-  for (const deviceScaleFactor of [1, 1.25]) {
+for (const deviceScaleFactor of [1, 1.25]) {
+  test(`Knowledge Galaxy core, badge and orbits share one rendered centre — DPR ${deviceScaleFactor}`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor });
     const page = await context.newPage();
     await page.goto('/');
@@ -523,9 +719,10 @@ test('Knowledge Galaxy core, badge and orbits share one rendered centre', async 
     for (const [name, centre] of [['core rings', core], ['ITLab orbit', orbit]]) {
       expect(Math.hypot(centre[0] - badge[0], centre[1] - badge[1]), `${name} vs badge at DPR ${deviceScaleFactor}`).toBeLessThanOrEqual(3);
     }
+    await page.evaluate(async () => (await import('/src/modules/motion-controller.js')).pauseMotion());
     await context.close();
-  }
-});
+  });
+}
 
 test('the four retired sections are gone, with nothing left pointing at them', async ({ page }) => {
   const errors = [];
