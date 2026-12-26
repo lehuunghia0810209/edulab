@@ -201,3 +201,45 @@ Suite tăng từ 62 lên 77 test mỗi trình duyệt.
 **Hồi quy tự phát hiện:** bản sửa đầu của lỗi 11 làm LCP trên 4G chậm thêm khoảng 230 ms. Đã đổi cách sửa; LCP trở lại mức cũ.
 
 **File sửa ở vòng này:** `index.html`; `src/modules/{navigation,nexus,planet-hero,hero-particles,discovery}.js`; `src/three/{nexus-scene,planet-scene,planet-assets}.js`; `src/utils/helpers.js`; `src/styles/{main,evolution}.css`; bốn file `tests/*.spec.js`.
+
+## 15. Vòng "Living Science": một bó sợi, năm khoa học
+
+Cách hoạt động hiện tại nằm trong `docs/PROJECT_CONTEXT.md` (các mục Minh họa năm Lab, Knowledge Galaxy, Motion bổ sung, Planet engine). Mục này chỉ ghi quyết định.
+
+| Phần | Thay thế | Giữ nguyên |
+|---|---|---|
+| Galaxy | Vòng quỹ đạo, vệt sáng, đường nối và bụi → 120 sợi đan thành năm cấu trúc | Năm hạt Lab, logo tâm, bảng thông tin, fallback |
+| Thẻ Lab | Hình tĩnh với vài keyframe → hình tính lại theo thời gian từ công thức | Bố cục, nét vẽ và nội dung đã duyệt |
+| Phân cách section | Vệt sáng chạy ngang → dây đàn được gảy | Nhịp và khoảng cách |
+| Hero | Thêm bình minh, parallax nhẹ, ẩn tên hành tinh khi chúng đi qua | Ba hành tinh, shader, điều khiển |
+| Cuộn trang | Bỏ kiểu nội dung trồi từ dưới lên, chỉ còn hiện dần | Scroll storytelling V6 |
+
+Phản biện của Anti (Gemini, năm lượt):
+
+- Nhận và đã sửa: `pow` cơ số âm, `smoothstep` ngược biên và `sqrt` số âm trong shader; cần rung lệch tâm sóng; hai lần gảy dây ngược chiều triệt tiêu nhau (tự tìm khi chạy Firefox); gảy dây giả ở lần di chuột đầu; merge sort khó đọc; hình va vào các hạt Lab; giao thoa không thấy hai nguồn; ba orbital cùng một màu; chuyển cảnh rối (nay đi qua một bó sợi chung); DNA không phân biệt mạch trước và sau.
+- Không nhận: hai vòng rAF ở Hero (callback chỉ cập nhật DOM); đổi chữ, thẻ và tiêu đề tiếng Anh (chủ dự án đã duyệt); dây gãy hình chữ V (do ghép hai ảnh cạnh nhau); đánh số từng sợi merge sort (độ dài và độ sáng đã mang giá trị).
+
+Kết luận của Anti: rà mã PASS; thẩm mỹ NOT PASS ở cả năm lượt, dù các lượt cuối xác nhận Galaxy ấn tượng hơn bản cũ. Hai điểm HIGH của lượt cuối (merge sort khó đọc, pha tháo sợi sang merge sort) đã được chỉnh thêm nhưng chưa gửi Anti chấm lại.
+
+Kiểm thử: E2E 80/80 trên mỗi trình duyệt Chromium, Firefox, WebKit. Sau đó đổi thêm ba hằng số của merge sort và chạy lại 22 test Galaxy/chuyển động trên mỗi trình duyệt, đều đạt. Unit 10/10, build đạt, axe 44 lượt mỗi trình duyệt không có lỗi.
+
+Khung hình (Chrome, RTX 2050, màn hình 120 Hz, hai lượt đo), trước → sau: máy thường khoảng 120 fps ở mọi phần; CPU chậm 4 lần ở 1440 px: Galaxy 86–101 → 117 fps, thẻ Lab 118–121 → 61–64 fps; ở 390 px: thẻ Lab 118–120 → 54–106 fps. Dung lượng tải gần như không đổi (2,79 MB và 1,32 MB).
+
+### 15.1. Vòng polish cuối
+
+Số liệu và kết luận ở đây thay cho các số ở trên.
+
+- Tên Lab: nằm trên mảng mềm cùng màu nền, luôn rõ hoàn toàn. Đo suốt lượt tự chạy: trước có 381/683 mẫu tên bị sợi cắt qua, nay 0 (một mẫu báo sai do hạt di chuyển giữa lúc đọc vị trí và lúc chụp). Logo tâm không trượt qua tên nữa.
+- Merge sort: bỏ đoạn chạy lùi; có unit test kiểm tra vị trí từng giá trị ở mỗi mức trộn.
+- Bỏ chuyển động thừa: halo phập phồng, vòng ngoài tự quay, mặt đồng hồ quay 45° và hình phóng to khi rê chuột.
+- Nguyên nhân tụt khung hình ở thẻ Lab: mỗi lần vẽ tốn khoảng 8 ms JavaScript khi CPU chậm 4 lần (PhysicsLab dựng 91 path chồng lớp). Đã tính trước hình học, tra bảng số và loại nét khuất; ba hình nặng nhất nhanh hơn 6–11 lần, hình và chuyển động giữ nguyên.
+
+| CPU chậm 4 lần (120 Hz) | Bản gốc `1242437` | Trước polish | Sau polish |
+|---|---|---|---|
+| Thẻ Lab, 1440 px | 118–119 fps, p95 8,5 ms | 60–61 fps, p95 25 ms, 15–18% khung > 17,5 ms | 97–109 fps, p95 16,8 ms, 0,2–2,7% |
+| Galaxy, 1440 px | 92 fps, p95 16,8 ms | 114 fps, p95 16,3 ms | 117 fps, p95 8,5 ms |
+| Thẻ Lab, 390 px | 120 fps | 98–114 fps | 115–120 fps |
+
+Kiểm thử trên đúng mã cuối: unit 11/11, build đạt, E2E 80/80 trên Chromium, Firefox và WebKit, axe 44 lượt mỗi trình duyệt không lỗi, không có lỗi WebGL hay console.
+
+Anti (Gemini) trên đúng mã cuối: kỹ thuật PASS, thị giác PASS. Đã sửa: `pow(0, y)`, thẻ ITLab trống khi tắt chuyển động giữa chu kỳ, hình hoàn chỉnh nháy lên khi nhảy thẳng tới thẻ, quả nặng lệch 1 đơn vị. Để lại, đều mức Low: chữ ghi chú đổi không mờ dần giữa hai Lab; logo mờ một lần khi mở thẳng `#nexus`; giá trị 0–7 có 8 sợi còn 8–15 có 7; cảnh cũ không được dọn khi HMR lúc phát triển; hình đứng ở góc hơi nghiêng nếu tắt chuyển động khi đang rê chuột.

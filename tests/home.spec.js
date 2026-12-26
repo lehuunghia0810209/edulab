@@ -211,7 +211,10 @@ test('Nexus selection, reset, raycast and fallback controls', async ({ page }) =
   await expect(page.locator('#nexus-hud-name')).toHaveText('EduLab Knowledge Nexus');
   await page.locator('.nexus-canvas').scrollIntoViewIfNeeded();
   const box = await page.locator('.nexus-canvas').boundingBox();
-  const [x, y] = (await page.locator('.nexus-node[data-lab="chemlab"]').getAttribute('data-canvas-point')).split(',').map(Number);
+  // After the reset the five Labs glide back to their streams; aim once ChemLab has slowed to its usual drift.
+  const aim = async () => (await page.locator('.nexus-node[data-lab="chemlab"]').getAttribute('data-canvas-point')).split(',').map(Number);
+  await expect.poll(async () => { const from = await aim(); await page.waitForTimeout(200); const to = await aim(); return Math.hypot(to[0] - from[0], to[1] - from[1]); }).toBeLessThan(.006);
+  const [x, y] = await aim();
   await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
   await expect(page.locator('#nexus-hud-name')).toHaveText('ChemLab');
 
@@ -608,6 +611,8 @@ test('Knowledge Galaxy fills its enlarged stage', async ({ page }) => {
   await expect(page.locator('.nexus-canvas')).toBeVisible();
   const box = await page.locator('#nexus-viewport').boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(700);
+  // The Labs come out of the core when the Galaxy is first seen; measure the finished system.
+  await page.waitForTimeout(3600);
   // The core badge is sized from the fitted camera distance (108px here), so it detects both a shrunken and an overflowing system.
   const core = await page.locator('#nexus-viewport').evaluate(element => Number.parseFloat(element.style.getPropertyValue('--nexus-core-size')));
   expect(core).toBeGreaterThanOrEqual(98);
@@ -712,7 +717,7 @@ for (const deviceScaleFactor of [1, 1.25]) {
     await page.locator('#nexus-viewport').scrollIntoViewIfNeeded();
     await expect(page.locator('.nexus-canvas')).toBeVisible();
     await page.evaluate(() => { document.querySelector('.site-header').style.visibility = 'hidden'; });
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(3600);
     const sizes = await page.evaluate(() => [document.querySelector('.nexus-canvas'), document.querySelector('#nexus-viewport')].map(element => Math.round(element.getBoundingClientRect().width)));
     expect(sizes[0], `canvas CSS width at DPR ${deviceScaleFactor}`).toBe(sizes[1]);
     const { badge, core, orbit } = await measureGalaxyCentres(page, deviceScaleFactor);

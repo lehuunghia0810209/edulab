@@ -1,6 +1,15 @@
 import { LABS } from '../data/labs.js';
 import { createLabActionElement } from '../utils/helpers.js';
 
+// What the strands are showing. Physics and chemistry say which model they draw.
+const FORMS = {
+  chemlab: 'Orbital 2p: nơi dễ gặp electron',
+  physicslab: 'Hai sóng gặp nhau và giao thoa',
+  mathlab: 'Mặt cong dệt từ những đoạn thẳng',
+  biolab: 'DNA xoắn phải, 10,5 cặp base mỗi vòng',
+  itlab: 'Merge sort: 16 số sau 4 lượt trộn',
+};
+
 export function initHeroNexus() {
   const viewport = document.getElementById('nexus-viewport');
   const coreBtn = document.getElementById('nexus-core-btn');
@@ -18,6 +27,18 @@ export function initHeroNexus() {
   controls.className = 'galaxy-controls';
   nodes.forEach(node => controls.append(node));
   viewport.append(controls);
+  const note = document.createElement('p');
+  note.className = 'nexus-form-note';
+  viewport.append(note);
+  function showForm(labId) {
+    viewport.classList.toggle('is-woven', Boolean(labId));
+    // The old words stay while the note fades out.
+    if (!labId) return;
+    const name = document.createElement('strong');
+    name.textContent = LABS.find(lab => lab.id === labId).name;
+    note.replaceChildren(name, FORMS[labId]);
+    note.dataset.lab = labId;
+  }
 
   let selectedLabId = null;
   let webgl = null;
@@ -91,7 +112,7 @@ export function initHeroNexus() {
       if (webgl || !window.WebGLRenderingContext) return;
       try {
         const { mountNexusScene } = await import('../three/nexus-scene.js');
-        webgl = mountNexusScene(viewport, LABS, updateNexusSelection);
+        webgl = mountNexusScene(viewport, LABS, updateNexusSelection, showForm);
         webgl.select(selectedLabId);
         viewport.style.transform = '';
         viewport.classList.add('has-webgl');
@@ -100,6 +121,7 @@ export function initHeroNexus() {
           event.preventDefault();
           webgl?.dispose();
           webgl = null;
+          showForm(null);
           viewport.classList.remove('has-webgl');
         }, { once: true });
         canvas.addEventListener('webglcontextrestored', function() {

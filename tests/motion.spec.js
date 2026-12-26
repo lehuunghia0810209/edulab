@@ -265,3 +265,80 @@ test('Nexus renders distinct frames and maintains one canvas through pause and s
   await expect(page.locator('.nexus-node[data-lab="itlab"]')).not.toHaveAttribute('data-canvas-point',point);
 });
 
+
+test('the main structure of every Lab plate moves, builds itself once, and is complete and still under reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const shapes = card => card.locator('[data-live]').evaluateAll(paths => paths.map(path => path.getAttribute('d')));
+  for (const id of ['chemlab', 'physicslab', 'mathlab', 'biolab', 'itlab']) {
+    const card = page.locator(`.lab-card[data-lab="${id}"]`);
+    await card.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForTimeout(1600);
+    const before = await shapes(card);
+    await page.waitForTimeout(900);
+    const after = await shapes(card);
+    expect(after.filter((d, i) => d !== before[i]).length, id).toBeGreaterThan(before.length * .25);
+  }
+  // Motion switched off in the middle of a sort leaves the finished drawing, the same one a fresh page shows.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const sort = page.locator('.lab-card[data-lab="itlab"]');
+  await page.waitForTimeout(200);
+  const stopped = await shapes(sort);
+  await page.reload();
+  expect(stopped).toEqual(await shapes(sort));
+  const card = page.locator('.lab-card[data-lab="biolab"]');
+  await card.scrollIntoViewIfNeeded();
+  const complete = await shapes(card);
+  expect(complete.join('').length).toBeGreaterThan(5000);
+  await page.waitForTimeout(500);
+  expect(await shapes(card)).toEqual(complete);
+});
+
+test('the Galaxy weaves the chosen Lab, steps the logo aside and returns, and tours by itself without choosing', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const stage = page.locator('#nexus-viewport'), core = page.locator('#nexus-core-btn');
+  await stage.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(page.locator('.nexus-canvas')).toBeVisible();
+  await page.locator('.nexus-node[data-lab="biolab"]').click();
+  await expect(stage).toHaveAttribute('data-form', '4');
+  await expect(page.locator('.nexus-form-note')).toContainText('DNA');
+  await expect.poll(async () => (await core.boundingBox()).width).toBeLessThan(60);
+  // Changing one's mind half-way ends on the last choice.
+  await page.locator('.nexus-node[data-lab="mathlab"]').click();
+  await page.waitForTimeout(500);
+  await page.locator('.nexus-node[data-lab="itlab"]').click();
+  await expect(stage).toHaveAttribute('data-form', '5');
+  await core.click();
+  await expect(stage).toHaveAttribute('data-form', '0');
+  await expect.poll(async () => (await core.boundingBox()).width).toBeGreaterThan(90);
+  await page.mouse.move(2, 2);
+  await expect(stage).toHaveAttribute('data-form', '1', { timeout: 20000 });
+  await expect(page.locator('.nexus-node[aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator('#nexus-hud-name')).toHaveText('EduLab Knowledge Nexus');
+});
+
+test('the string between sections rings when crossed, settles by itself and stays straight under reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const holder = page.locator('.section-string').first(), path = holder.locator('path'), straight = 'M0 36H1000';
+  const cross = async () => { const y = (await holder.boundingBox()).y; await page.mouse.move(500, y - 30); await page.mouse.move(500, y + 30); };
+  await holder.evaluate(element => scrollTo({ top: element.getBoundingClientRect().top + scrollY - innerHeight / 2, behavior: 'instant' }));
+  await expect(path).not.toHaveAttribute('d', straight);
+  await expect(path).toHaveAttribute('d', straight, { timeout: 12000 });
+  // The first time the pointer is seen it has crossed nothing yet.
+  await page.mouse.move(500, (await holder.boundingBox()).y + 90);
+  await page.waitForTimeout(150);
+  await expect(path).toHaveAttribute('d', straight);
+  await cross();
+  await expect.poll(() => path.getAttribute('d')).not.toBe(straight);
+  await expect(path).toHaveAttribute('d', straight, { timeout: 12000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await cross();
+  await page.waitForTimeout(200);
+  await expect(path).toHaveAttribute('d', straight);
+});

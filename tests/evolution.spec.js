@@ -206,9 +206,11 @@ test('choosing a Lab turns the galaxy until that Lab stands in front, and button
   const point = id => page.locator(`.nexus-node[data-lab="${id}"]`).evaluate(node => node.dataset.canvasPoint.split(',').map(Number));
   for (const id of ['mathlab', 'biolab']) {
     await page.locator(`.nexus-node[data-lab="${id}"]`).click();
-    await expect.poll(async () => Math.abs((await point(id))[0] - .5), { timeout: 8000 }).toBeLessThan(.02);
-    const front = (await point(id))[1];
-    for (const other of ['chemlab', 'physicslab', 'itlab']) expect((await point(other))[1]).toBeLessThan(front);
+    // A Lab at the far side is centred too, so being centred only counts once it is also the nearest one.
+    await expect.poll(async () => {
+      const [x, front] = await point(id), others = await Promise.all(['chemlab', 'physicslab', 'itlab'].map(point));
+      return Math.abs(x - .5) < .02 && others.every(other => other[1] < front);
+    }, { timeout: 8000 }).toBe(true);
   }
   const [x, y] = await point('biolab');
   const box = await page.locator('.nexus-canvas').boundingBox();

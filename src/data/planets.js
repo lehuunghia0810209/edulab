@@ -39,7 +39,9 @@ export const PLANETS = {
 
 export const PLANET_SCENE = {
   camera: { fov: 22, distance: 25.6, near: .1, far: 100 },
-  lights: { ambient: .65, key: 3.2, keyPosition: [-5, 9, 1.6] },
+  lights: { ambient: .65, key: 3.2, keyPosition: [-5, 9, 1.6], nightPosition: [-9, 5, -9] },
+  dawnSeconds: 3.4,
+  parallax: .7,
   transitionRate: 4.4,
   maxFPS: 60,
 };

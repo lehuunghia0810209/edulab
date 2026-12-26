@@ -85,7 +85,7 @@ function surfaceMaterial(definition, configuration, textures) {
   return new THREE.ShaderMaterial({
     defines, vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT,
     uniforms: {
-      sun: { value: new THREE.Vector3(...configuration.lights.keyPosition).normalize() },
+      sun: { value: configuration.sun },
       sunlight: { value: definition.sunlight }, softness: { value: definition.softness },
       air: { value: new THREE.Color(definition.atmosphere.colour) }, haze: { value: definition.atmosphere.haze },
       cloudShift: { value: definition.cloudPhase || 0 },
@@ -98,7 +98,7 @@ function surfaceMaterial(definition, configuration, textures) {
 function atmosphereMaterial({ colour, opacity, scale }, configuration) {
   return new THREE.ShaderMaterial({
     uniforms: { tint: { value: new THREE.Color(colour) }, opacity: { value: opacity }, shell: { value: scale },
-      sun: { value: new THREE.Vector3(...configuration.lights.keyPosition).normalize() } },
+      sun: { value: configuration.sun } },
     vertexShader: `varying vec3 vWorld; varying vec3 vCentre; varying float vRadius;
       void main() { vec4 world = modelMatrix * vec4(position, 1.0);
         vWorld = world.xyz; vCentre = modelMatrix[3].xyz; vRadius = length(modelMatrix[0].xyz);

@@ -863,7 +863,6 @@
     }
 
     .lab-card:hover {
-      transform: translateY(-6px);
       border-color: var(--brand-teal);
       background-color: var(--surface-elevated);
     }

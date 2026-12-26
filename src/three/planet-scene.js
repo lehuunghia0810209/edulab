@@ -32,6 +32,10 @@ export function mountPlanetScene(hero, { definitions = PLANETS, configuration = 
   // On the scene, not the renderer: a restored context resets the renderer's clear colour.
   scene.background = new THREE.Color('#02060f');
   const { camera: cameraSettings, lights } = configuration;
+  // One sun for every body: shaders share this vector, so moving it moves the light on all of them at once.
+  const noon = new THREE.Vector3(...lights.keyPosition).normalize(), night = new THREE.Vector3(...lights.nightPosition).normalize(), sun = noon.clone();
+  const parallax = new THREE.Vector2();
+  let dawn = 1, spin = 0;
   const camera = new THREE.PerspectiveCamera(cameraSettings.fov, 1, cameraSettings.near, cameraSettings.far);
   camera.position.z = cameraSettings.distance;
   scene.add(new THREE.AmbientLight(0xffffff, lights.ambient));
@@ -97,6 +101,24 @@ export function mountPlanetScene(hero, { definitions = PLANETS, configuration = 
       models.get(id).object.scale.setScalar(pose.scale * depth);
     }
   }
+  // A chosen planet arrives by night, rolling in, and the sun comes round its limb.
+  function light(dt) {
+    dawn = Math.min(1, dawn + dt / configuration.dawnSeconds);
+    const k = 1 - (1 - dawn) ** 3;
+    sun.lerpVectors(night, noon, k).normalize();
+    key.position.copy(sun).multiplyScalar(10);
+    spin *= Math.exp(-1.7 * dt);
+    const follow = 1 - Math.exp(-2.6 * dt);
+    camera.position.x += (parallax.x - camera.position.x) * follow;
+    camera.position.y += (parallax.y - camera.position.y) * follow;
+    camera.lookAt(0, 0, 0);
+  }
+  function rest() {
+    dawn = 1; spin = 0;
+    parallax.set(0, 0);
+    camera.position.x = camera.position.y = 0;
+    light(0);
+  }
   function snapLayout() {
     for (const [id, target] of targets) {
       poses.set(id, { position: target.position.clone(), scale: target.scale, velocity: new THREE.Vector4() });
@@ -123,8 +145,9 @@ export function mountPlanetScene(hero, { definitions = PLANETS, configuration = 
       previousTime = now;
       const dt = elapsed;
       if (elapsed) applyQuality(quality.sample(elapsed * 1000));
+      light(dt);
       for (const [id, model] of models) {
-        model.rotor.rotation.y = (model.rotor.rotation.y + definitions[id].angularVelocity * dt) % (Math.PI * 2);
+        model.rotor.rotation.y = (model.rotor.rotation.y + (definitions[id].angularVelocity + (id === selected ? spin : 0)) * dt) % (Math.PI * 2);
         const target = targets.get(id);
         model.advance?.(dt);
         // Critically damped spring: eases in and out, keeps its velocity through rapid switching, never overshoots.
@@ -146,7 +169,7 @@ export function mountPlanetScene(hero, { definitions = PLANETS, configuration = 
     cancelAnimationFrame(frame);
     frame = previousTime = due = 0;
     quality.resetSamples();
-    if (!canAnimate) snapLayout();
+    if (!canAnimate) { rest(); snapLayout(); }
     if (disposed || lost || !visible) { publish(); return; }
     draw();
     if (canAnimate) frame = requestAnimationFrame(tick);
@@ -193,7 +216,7 @@ export function mountPlanetScene(hero, { definitions = PLANETS, configuration = 
   }
   try {
     for (const id of PLANET_ORDER) {
-      const model = createModel({ definition: definitions[id], quality: PLANET_QUALITY[tier], configuration, prepare, onInvalidate: draw, onAssetError });
+      const model = createModel({ definition: definitions[id], quality: PLANET_QUALITY[tier], configuration: { ...configuration, sun }, prepare, onInvalidate: draw, onAssetError });
       models.set(id, model);
       scene.add(model.object);
     }
@@ -223,12 +246,18 @@ export function mountPlanetScene(hero, { definitions = PLANETS, configuration = 
   }, { signal: events.signal });
   const themeObserver = new MutationObserver(draw);
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  hero.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || !canAnimate) return;
+    const { left, top, width, height } = hero.getBoundingClientRect();
+    parallax.set((event.clientX - left) / width - .5, .5 - (event.clientY - top) / height).multiplyScalar(configuration.parallax);
+  }, { passive: true, signal: events.signal });
+  hero.addEventListener('pointerleave', () => parallax.set(0, 0), { signal: events.signal });
   window.addEventListener('resize', layout, { passive: true, signal: events.signal });
   onPixelRatioChange(layout, events.signal);
   return {
     select(id) {
       if (!models.has(id) || disposed) return;
-      if (id !== selected) outgoing = selected;
+      if (id !== selected) { outgoing = selected; if (canAnimate) { dawn = 0; spin = .75; } }
       selected = id;
       models.forEach((model, key) => model.setFeatured?.(key === id));
       layout();

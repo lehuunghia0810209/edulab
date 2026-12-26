@@ -28,25 +28,39 @@ Số phòng Lab luôn là năm.
 
 `artwork.js` vẽ năm "bản khắc khoa học" bằng SVG nét mảnh, tính trực tiếp từ công thức. Chủ dự án đã bác bỏ hướng render 3D: không dùng khối 3D, đất sét hay ảnh sản phẩm cho các thẻ này. Bố cục khu vực Lab giữ như bản đầu (thẻ đầu rộng cả hàng, bốn thẻ sau hai cột đều).
 
-Khung chung `plate()`: vành đo mờ, vạch chia, chú thích `EDULAB / …` và công thức. Các quan hệ phải giữ khi sửa:
+Khung chung `plate()`: vành đo mờ, vạch chia, một chú thích ngắn và công thức. Các quan hệ phải giữ khi sửa:
 
 - ChemLab: nguyên tử neon (Z = 10): lớp K có 2 electron, lớp L có 8, cộng ba orbital 2p vuông góc nhau. Electron là các chấm nét đứt chạy trên quỹ đạo; không thêm chấm nào khác, vì số chấm phải bằng 10.
-- PhysicsLab: quả nặng trên lò xo dao động điều hòa và sóng tròn z = A·cos(kr)·e^(−r/L). Lò xo co giãn đúng bằng độ dời của quả nặng (±12 đơn vị).
-- MathLab: hyperboloid một tầng x² + y² − z² = 1, dệt hoàn toàn từ hai họ đường thẳng. Đây là mẫu chất lượng được chủ dự án duyệt.
+- PhysicsLab: quả nặng trên lò xo dao động điều hòa và làm nguồn cho sóng tròn z = A·cos(kr − ωt)·e^(−r/L). Quả nặng, lò xo và mặt sóng dùng chung một đồng hồ.
+- MathLab: hyperboloid một tầng x²/a² + y²/a² − z²/c² = 1, dệt hoàn toàn từ hai họ đường thẳng. Hai vành xoay ngược nhau làm eo mở ra và thắt lại, nhưng mỗi thanh luôn thẳng. Đây là mẫu chất lượng được chủ dự án duyệt.
 - BioLab: chỉ một chuỗi DNA (chủ dự án không muốn tế bào hay vòng tròn, nên hình này không dùng vành đo chung). Xoắn phải, hai mạch lệch 2,5 rad để có rãnh lớn và rãnh nhỏ, 10,5 cặp base mỗi vòng, bước xoắn 3,4 lần bán kính. Purine là nửa dài hơn; A–T có 2 liên kết hydro, G–C có 3.
-- ITLab: merge sort 16 giá trị qua bốn mức trộn, đặt trong cặp ngoặc nhọn; mỗi đường là đường đi thật của một giá trị.
+- ITLab: merge sort 16 giá trị qua bốn mức trộn, đặt trong cặp ngoặc nhọn; mỗi đường là đường đi thật của một giá trị. Thuật toán không bao giờ chạy lùi: xong thì giữ kết quả, dệt cũ trôi ra ở đáy, rồi hàng chưa sắp xếp được thả lại từ trên (chu kỳ 13 giây).
 
-Màu theo `--lab-accent`, nét theo các lớp `.art-*`. Chuyển động (`.art-runner`, `.art-electrons`, `.art-mass`, `.art-spring`, `.art-ripple`) dùng `.ambient` như phần còn lại của trang.
+Màu theo `--lab-accent`, nét theo các lớp `.art-*`. `LAB_FRAMES[id]({ t, grow, lean })` trả lại toàn bộ đường nét ở thời điểm `t`; HTML tĩnh là khung hình hoàn chỉnh, nên hình vẫn đủ khi tắt JavaScript hoặc giảm chuyển động. `artwork-motion.js` chạy một vòng rAF cho cả năm hình: mỗi hình có đồng hồ riêng, chỉ chạy khi thẻ trong khung nhìn, tự dựng một lần khi gặp lần đầu, tối đa 60 lần vẽ/giây cho mỗi hình và 5 ms mỗi khung; trên màn hình nhanh hơn, các hình chia nhau các khung. Hình học không đổi được tính một lần (`LOBES`, `WAVE_ROWS`), số được tra từ `DECIMALS`, và mặt sóng loại nét khuất bằng đường chân trời thay cho 45 lớp che. Electron và chấm chạy (`.art-electrons`, `.art-runner`, `.art-mass`) vẫn là CSS với `.ambient`.
+
+VỎ BOHR + ORBITAL 2p là ghi chú có chủ ý: quỹ đạo là mô hình Bohr để đếm electron, orbital mới là mô tả lượng tử. Không bỏ ghi chú này.
 
 ## Knowledge Galaxy
 
-`nexus-scene.js` vẽ năm quỹ đạo đồng tâm (`RADII`) trên một mặt phẳng nghiêng thật trong 3D (`TILT`), kèm vòng biên có vạch chia, vòng trong dạng nét đứt, lớp bụi và lõi ba lớp (ring, vạch, nét đứt) bao quanh huy hiệu HTML.
+Ý tưởng: **một bó sợi, năm khoa học**. `strand-field.js` có 120 sợi trong một `LineSegments`; vertex shader tính vị trí từng sợi theo sáu dạng (`data-form` trên `#nexus-viewport`):
 
-- Node: cầu, halo, vòng ngoài, glow phẳng, vệt quỹ đạo phía sau và nhãn sprite có cỡ cố định theo pixel (ẩn khi canvas hẹp hơn 520px, vì hàng nút `.galaxy-controls` đã đảm nhiệm).
-- Chuyển động: các node quay chung một tốc độ (`SPIN`) cộng thêm dao động nhỏ có giới hạn, nên năm Lab luôn cách đều nhau và không bao giờ chồng lên nhau.
-- Quỹ đạo mờ dần về phía xa để tạo chiều sâu, nhưng nửa xa vẫn phải đọc được (test đo tâm khớp ellipse từ pixel của cả vòng). Chọn một Lab thì cả hệ xoay theo đường ngắn hơn để đưa Lab đó ra trước, sáng quỹ đạo của nó và làm dịu bốn Lab còn lại. Hover/focus trên nút HTML và trên canvas đồng bộ hai chiều qua `highlight()` và `.is-hinted`.
+| Dạng | Cấu trúc | Quan hệ phải giữ |
+|---|---|---|
+| 0 | Năm dòng sợi quanh lõi, mỗi dòng một Lab (trạng thái nghỉ) | Đồng tâm với logo |
+| 1 ChemLab | Ba orbital 2p | r = cos²θ, ba trục vuông góc, mỗi trục một sắc (trên thẻ Lab thùy được vẽ hẹp hơn một phần ba để còn thấy vỏ Bohr) |
+| 2 PhysicsLab | Giao thoa hai nguồn cùng pha | Tổng hai sóng tròn; tối dọc các hyperbol đứng yên; sáu sợi cuối khoanh hai nguồn |
+| 3 MathLab | Hyperboloid một tầng | Mỗi sợi luôn là đoạn thẳng |
+| 4 BioLab | DNA dạng B | Xoắn phải, 10,5 cặp base mỗi vòng |
+| 5 ITLab | Merge sort 16 giá trị | Dùng chung `SORT_LEVELS` với thẻ Lab |
+
+- Mở màn (`GENESIS`): sợi và năm hạt Lab tỏa ra từ lõi, chỉ bắt đầu khi ít nhất 35% khung hiện ra. Chọn một Lab thì cấu trúc cũ se lại thành một bó sợi chung (`rope()`), rồi cấu trúc mới được dệt ra từ bó đó (`WEAVE`); đổi ý giữa chừng thì lần đan hiện tại kết thúc nhanh rồi mới sang dạng sau.
+- Khi có cấu trúc: `is-woven` đưa logo về góc trên trái làm nút quay lại, `.nexus-form-note` ghi tên và một câu giải thích, bốn hạt còn lại dạt sang hai bên để không chạm vào hình.
+- Để yên 9 giây thì Galaxy tự trình diễn cả năm cấu trúc (`TOUR`) rồi nghỉ. Trình diễn không chọn Lab nào và không đổi bảng thông tin; rê chuột vào một Lab hoặc chọn Lab thì dừng.
+- Shader phải tránh phép không xác định trong GLSL (`pow` cơ số âm, `sqrt` số âm, `smoothstep` ngược biên): máy phát triển vẫn hiện đúng nhưng GPU di động có thể ra NaN.
+- Giảm chuyển động: không mở màn, không trình diễn; chọn Lab thì cấu trúc hiện ngay và đứng yên.
+- Node: cầu, halo, vòng ngoài và nhãn sprite cỡ cố định theo pixel, nằm trên một mảng mềm cùng màu nền (`halo` phải trùng màu nền hiển thị thật của mục Nexus: `#081922` và `#e8eee6`) để sợi và quỹ đạo không bao giờ cắt qua chữ; logo tâm mờ đi rồi hiện ở góc thay vì trượt qua tên Lab (ẩn khi canvas hẹp hơn 520px, vì hàng nút `.galaxy-controls` đã đảm nhiệm). Con trỏ lướt qua làm sợi rung. Hover/focus trên nút HTML và trên canvas đồng bộ hai chiều qua `highlight()` và `.is-hinted`.
 - Màu lấy từ `PALETTES`; `MutationObserver` trên `data-theme` vẽ lại màu và nhãn khi đổi theme.
-- Kích thước và tâm: camera là **orthographic**, nên mọi quỹ đạo nghiêng luôn đồng tâm với lõi (camera phối cảnh sẽ kéo tâm các ellipse xuống dưới logo). `resize()` chọn tỷ lệ pixel/đơn vị để hệ vừa vùng phía trên `.galaxy-controls`, đặt tâm hệ vào giữa vùng đó và ghi `--nexus-core-y` cùng `--nexus-core-size` cho huy hiệu HTML. Parallax theo chuột chỉ xoay mặt phẳng quanh tâm; zoom khi chọn Lab thì scale group `world` quanh tâm, nên tâm không bao giờ bị dịch. Muốn đổi kích thước thì chỉnh chiều cao `.nexus-viewport`, không scale bằng CSS.
+- Kích thước và tâm: camera là **orthographic**, nên mọi quỹ đạo nghiêng luôn đồng tâm với lõi (camera phối cảnh sẽ kéo tâm các ellipse xuống dưới logo). `resize()` chọn tỷ lệ pixel/đơn vị để hệ vừa vùng phía trên `.galaxy-controls`, đặt tâm hệ vào giữa vùng đó và ghi `--nexus-core-y` cùng `--nexus-core-size` cho huy hiệu HTML. Parallax theo chuột chỉ xoay mặt phẳng quanh tâm. Muốn đổi kích thước thì chỉnh chiều cao `.nexus-viewport`, không scale bằng CSS.
 - `.nexus-canvas` phải có `width: 100%; height: 100%`. `renderer.setSize(..., false)` không đặt cỡ CSS; nếu thiếu, ở DPR > 1 (ví dụ Windows scaling 125%/150%) canvas hiển thị theo kích thước nội tại (khung × DPR), và hình WebGL lệch khỏi huy hiệu HTML khoảng 100–200px. Test "share one rendered centre" đo tâm từ pixel thật (viền huy hiệu, vòng lõi WebGL, quỹ đạo ITLab) ở DPR 1 và 1.25, với sai lệch tối đa 3px.
 - Huy hiệu tâm hiển thị **logo EduLab chính thức đầy đủ**, không cắt (quyết định của chủ dự án). Cỡ huy hiệu bằng `1.24 ×` đơn vị quỹ đạo, khoảng 108px ở 1440×900; các vòng lõi WebGL (0.69 / 0.76–0.82 / 0.93) bao quanh nó. Test E2E khóa cỡ này trong khoảng 98–120px để phát hiện Galaxy bị co lại hoặc tràn khung.
 
@@ -83,7 +97,9 @@ Cơ sở cho câu trả lời về dữ liệu trong mục Thông tin. Kiểm tr
 
 ## Motion bổ sung (premium.css)
 
-Tất cả chỉ dùng transform/opacity và tắt dưới `[data-motion="off"]`: vệt sáng chạy dọc mép trên mỗi section (chỉ chạy khi section có `.motion-running`), ánh sáng theo con trỏ trên thẻ Lab (`interactions.js`, một listener ủy quyền), sheen trên nút chính, dấu cộng gập thành dấu trừ ở accordion, và Hero lùi dần khi cuộn bằng `animation-timeline: scroll()` (chỉ ở trình duyệt hỗ trợ; nơi khác Hero đứng yên như cũ). Không thêm thư viện animation.
+Tất cả chỉ dùng transform/opacity và tắt dưới `[data-motion="off"]`: ánh sáng theo con trỏ trên thẻ Lab (`interactions.js`, một listener ủy quyền), sheen trên nút chính, dấu cộng gập thành dấu trừ ở accordion, và Hero lùi dần khi cuộn bằng `animation-timeline: scroll()` (chỉ ở trình duyệt hỗ trợ; nơi khác Hero đứng yên như cũ). Không thêm thư viện animation.
+
+Đường phân cách giữa các section là dây đàn thật (`section-strings.js`): chín dạng dao động của dây được gảy, biên độ giảm theo 1/n², dạng cao tắt trước. Dây rung khi vào khung nhìn lần đầu và khi con trỏ cắt ngang, rồi về đúng đường thẳng và dừng rAF.
 
 ## Evolution layer V6 (evolution.css, 2026-11)
 
@@ -111,6 +127,7 @@ Quyết định của chủ dự án ngày 26/12/2026: **không video; Hero ph�
 - `modules/planet-hero.js`: UI, listener, visibility và motion state. `initPlanetHero()` trả disposer; `getPlanetHeroState()` trả snapshot chẩn đoán.
 - Poster `public/assets/planet-*.webp` được chụp từ chính engine này để khi chuyển sang canvas không bị giật hình. Đổi camera, ánh sáng hoặc texture thì phải chụp lại poster.
 
+- Bình minh: hành tinh vừa chọn đến từ phía đêm (`nightPosition`) rồi mặt trời lên trong `dawnSeconds`; camera có parallax nhẹ theo con trỏ. Tên hai hành tinh bên cạnh chỉ hiện lại sau khi các hành tinh đã đi qua. Giảm chuyển động thì đứng yên ở ánh sáng cuối.
 - Khởi tạo: hành tinh ẩn khi `assetState` là `loading` (poster đang che). `prepare()` biên dịch shader bất đồng bộ (`compileAsync`) rồi tải từng texture lên GPU ở từng tác vụ riêng, trước khi gắn vật liệu.
 - Phần nối với trang: `.planet-hero::after` có lớp sáng khí quyển theo theme (`--horizon-near`, `--horizon-far`).
 - `.planet-lede` là phần tử LCP: hoạt ảnh vào trang chỉ được dịch chuyển nó, không được đặt `opacity: 0`.

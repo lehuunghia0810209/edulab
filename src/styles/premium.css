@@ -58,26 +58,6 @@ body:not(.js-ready) .faq-icon-box { display: none; }
 .faq-panel strong { color: var(--text-primary); font-weight: 600; }
 .faq-panel .text-link { font-weight: 600; overflow-wrap: anywhere; }
 
-/* ---------- Light trail along each section's top edge ---------- */
-main > .section::after {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 0;
-  width: 180px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--brand-teal), transparent);
-  opacity: 0;
-  pointer-events: none;
-  animation: light-trail 11s linear infinite;
-  animation-play-state: paused;
-}
-main > .section.motion-running::after { opacity: .9; animation-play-state: running; }
-@keyframes light-trail {
-  from { transform: translateX(-180px); }
-  to { transform: translateX(100vw); }
-}
-
 /* ---------- Scroll progress ---------- */
 .scroll-progress { height: 2px; background: linear-gradient(90deg, var(--brand-blue), var(--brand-teal)); box-shadow: 0 0 12px color-mix(in srgb, var(--brand-teal) 60%, transparent); }
 
@@ -137,7 +117,6 @@ main > .section.motion-running::after { opacity: .9; animation-play-state: runni
 .footer-links a:hover, .footer-links a:focus-visible { background-size: 100% 1px; }
 
 /* ---------- Motion off ---------- */
-[data-motion="off"] main > .section::after { display: none; }
 [data-motion="off"] .btn-primary::after { display: none; }
 [data-motion="off"] .faq-icon-box::before, [data-motion="off"] .faq-icon-box::after,
 [data-motion="off"] .faq-contact-link svg, [data-motion="off"] .back-to-top svg { transition: none; }

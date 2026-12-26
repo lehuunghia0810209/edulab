@@ -47,6 +47,7 @@ export function initPlanetHero() {
   function sync() {
     if (disposed) return;
     scene?.setState({ visible: visible && !document.hidden, canAnimate: getMotionState().canAnimate });
+    if (!getMotionState().canAnimate) [title, lede, ...Object.values(labels)].forEach(element => element.getAnimations().forEach(animation => animation.cancel()));
   }
   function revealText() {
     if (!getMotionState().canAnimate) return;
@@ -54,6 +55,11 @@ export function initPlanetHero() {
       element.getAnimations().forEach(animation => animation.cancel());
       element.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'translateY(0)' }],
         { duration: element === title ? 620 : 480, easing: 'cubic-bezier(.16,1,.3,1)' });
+    }
+    // The side names wait until the planets have passed over their places.
+    for (const element of Object.values(labels)) {
+      element.getAnimations().forEach(animation => animation.cancel());
+      element.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], 1700);
     }
   }
   function show(planet) {
