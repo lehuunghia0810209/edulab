@@ -5,6 +5,7 @@ import './styles/planet-hero.css';
 import './styles/living-universe.css';
 import './styles/premium.css';
 import './styles/evolution.css';
+import './styles/shin.css';
 import { initEntranceAnimation, initFooterYear, initScrollReveals } from './modules/animations.js';
 import { renderLabDiscoveryAndFooter } from './modules/discovery.js';
 import { initFAQ } from './modules/faq.js';
@@ -18,6 +19,7 @@ import { initNavigation } from './modules/navigation.js';
 import { initPlanetHero } from './modules/planet-hero.js';
 import { initThemeToggle } from './modules/theme.js';
 import { initLivingUniverse } from './modules/living-universe.js';
+import { initShin } from './modules/shin.js';
 import { initializeMotionSystem } from './modules/motion-controller.js';
 
 initEntranceAnimation();
@@ -35,6 +37,7 @@ initFAQ();
 const disposeStrings = initSectionStrings();
 initScrollReveals();
 initFooterYear();
+const disposeShin = initShin();
 initializeMotionSystem();
 
-if (import.meta.hot) import.meta.hot.dispose(() => { disposePlanetHero(); disposeUniverse(); disposeParticles(); disposeClickFeedback(); disposeArtwork(); disposeStrings(); });
+if (import.meta.hot) import.meta.hot.dispose(() => { disposePlanetHero(); disposeUniverse(); disposeParticles(); disposeClickFeedback(); disposeArtwork(); disposeStrings(); disposeShin(); });

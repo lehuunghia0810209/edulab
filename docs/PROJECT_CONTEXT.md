@@ -90,10 +90,35 @@ Khi sửa motion, chạy `npm run test:e2e` và kiểm tra: system reduce, legac
 
 Cơ sở cho câu trả lời về dữ liệu trong mục Thông tin. Kiểm tra trên source và trên HTML production:
 
-- `localStorage`: `edulab-theme` (sáng/tối) và `edulab-reduce-motion` (giảm chuyển động); `edulab-motion` là khóa cũ chỉ được đọc để migrate. Không dùng `sessionStorage`, cookie hay IndexedDB.
-- Không có biểu mẫu, tài khoản, `fetch`/XHR/beacon, analytics hay script bên thứ ba trong source; HTML production không có beacon được chèn thêm.
+- `localStorage`: `edulab-theme` (sáng/tối) và `edulab-reduce-motion` (giảm chuyển động); `edulab-shin` (`quiet` = nói ít, `off` = ẩn, không có = bình thường; chỉ ghi khi người dùng đổi lựa chọn); `edulab-motion` là khóa cũ chỉ được đọc để migrate. Không dùng `sessionStorage`, cookie hay IndexedDB.
+- `fetch` duy nhất là file tĩnh cùng nguồn: texture hành tinh và mô hình `shin.glb`. Không có biểu mẫu, tài khoản, beacon, analytics hay script bên thứ ba trong source; HTML production không có beacon được chèn thêm.
 - Yêu cầu tới bên thứ ba khi tải trang: Cloudflare Pages (hosting), Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`). Hero foundation đã bỏ CloudFront và video/cutout cũ. Liên kết ra ngoài: năm Lab, `mailto:` và Facebook. Mục Dữ liệu trong HTML đã cập nhật theo thay đổi này.
-- Test `information and policies state the confirmed facts…` khóa đúng hai khóa `localStorage` này và việc không có cookie.
+- Test `information and policies state the confirmed facts…` khóa đúng hai khóa `localStorage` có mặt khi người dùng chưa chỉnh Shin và việc không có cookie.
+
+## Shin, mèo đồng hành
+
+Nhân vật do chủ dự án chọn: mèo chibi trắng và xanh. File nguồn Blender, script dựng hình và script xuất GLB nằm ngoài repo, tại `D:\EduLab\Shin-Mascot`; repo chỉ chứa `public/assets/shin/`.
+
+- `src/data/shin.js`: lời thoại và bảng ngữ cảnh (selector → clip + câu). Mục hẹp đứng trước mục rộng. Câu tối đa 72 ký tự và phải đúng sự thật.
+- `src/three/shin-puppet.js`: tư thế (`fly`, `fall`, `stand`, `sit`, `lie`, `walk`, `hang`), 34 clip, 18 biểu cảm và lò xo cho 24 khớp. Khóa hình được nội suy đơn điệu (`sample()`) và trọng số tư thế có quán tính, nên chuyển động đi xuyên qua khóa, không khựng ở từng khóa. Không đụng WebGL nên kiểm thử bằng Node. Clip diễn về phía mục tiêu: `mirror()` lật trái phải. Mắt quay trước, rồi đầu, rồi thân. Trục xương theo Blender: x gật, y nghiêng, z xoay, mặt hướng −y.
+- Hoạt cảnh ngắn: `SHIN_SKITS` (đuôi, đẩy nút, chải lông, ngân nga, hắt hơi, bắt sao…) là chuỗi nhịp gồm clip, hướng nhìn, nét mặt và câu nói; `perform(dt)` trong `shin.js` chạy từng nhịp. Thêm hoạt cảnh mới chỉ cần thêm dữ liệu, unit test kiểm tra tên clip và độ dài câu.
+- `src/three/shin-scene.js`: canvas nhỏ 200px (156px trên cảm ứng), bốn draw call. Mắt, lông mày, miệng được vẽ bằng shader trên một miếng mặt (UV = mét trên khuôn mặt), nên chớp mắt và đổi biểu cảm không cần blend shape. Không có vòng lặp riêng.
+- `src/modules/shin.js`: vòng lặp duy nhất, bay theo con trỏ, sống trên trang, bong bóng, tùy chọn. Đọc được ở `data-state` (`follow`, `guide`, `rest`, `out`, `peek`, `still`), `data-perch` (`approach` → `ready` → `drop` → `ground` → `crouch` → `leap` hoặc bay đi), `data-pose` và `data-act`.
+- `src/modules/shin-perches.js`: chỗ đậu. Bảng `SHIN_PERCHES` trong `src/data/shin.js` liệt kê selector có mép trên đáp được; thêm chỗ mới chỉ cần thêm một dòng. Chỗ đậu chỉ được dùng khi thân Shin không đè lên dòng chữ, nút, tên Lab vẽ trong Galaxy hay con trỏ; chật thì Shin nhỏ lại (0,86 → 0,55), không vừa nữa thì bỏ qua.
+- Tiếp xúc: mỗi khung hình `scene.contact()` đo điểm thấp nhất của bàn chân, mông, bụng trên rig đã tạo dáng, rồi đặt điểm đó đúng mép. Không chỉnh tay độ lệch cho từng tư thế. Khi đang đậu, lớp `.shin` chuyển sang `position: absolute` để cuộn cùng khung hình với trang.
+- Vị trí mép lưu theo tọa độ trang, chỉ đo lại khi có `resize`, chuyển động CSS, `ResizeObserver`, con trỏ làm nghiêng thẻ, hoặc mỗi 0,5 giây.
+- Lớp trước/sau: ló đầu sau thẻ là `clip-path` cắt đúng mép; bay sau lõi Galaxy là `mask-image` khoét hình tròn của lõi; header (z-index 100) luôn nằm trên Shin (95).
+- Câu nói đi sau diễn xuất: nhìn, phản ứng, yên vị rồi mới nói (`cue`, `answer()`). Bong bóng chọn phía ít che nhất; vẫn che chữ thì Shin im lặng, bay nhanh thì bong bóng tắt.
+- Nấp sau thẻ (`hide()`): nhún → nhảy vòng ra sau → tai bò dọc mép → ló mặt, hai bàn chân trước là điểm ghim vào mép → nhảy lên lại. Cú nhảy không vượt quá khoảng trống dưới header (`leap(…, room)`); bay xa thì `route()` vòng qua chỗ ít chữ.
+- Đáp xuống dây giữa hai phần thì phát `edulab:string-pluck`, `section-strings.js` cho dây rung và `stringOffset()` cho Shin nhún theo.
+- Lời nói theo thứ tự: nhìn → phản ứng → nói. Không nói khi đang bay.
+- Vật lý thuần (cú nhảy, bước chân) ở `src/utils/shin-physics.js`.
+- Canvas di chuyển bằng `transform`, `pointer-events: none`: Shin không bao giờ nhận hay chặn click. Con trỏ vào nút nằm dưới Shin thì Shin bay đi; phím Tab tới nút Shin đang ngồi thì Shin nhường chỗ.
+- Vòng lặp dừng khi tab ẩn, khi ẩn Shin và khi giảm chuyển động; vẽ cách khung khi ngủ hoặc nấp ở mép. Máy chậm: chuyển động theo giờ thật và vẽ ở mọi khung trang có; chỉ bớt khung (mỗi 2 hoặc 3 khung) khi đo được chính Shin làm trang chậm. Trang khựng một nhịp thì Shin đi tiếp từ chỗ cũ, không nhảy bù.
+- Giảm chuyển động: Shin ngồi yên ở góc trái, chỉ đổi nét mặt và câu nói. Cảm ứng: không có hover nên Shin nấp ở mép phải, ló ra khi chạm vào nội dung, chạm vào Shin hoặc sang mục mới. Khi ngồi yên, bong bóng không được che dòng chữ nào: nó trượt dọc theo thân Shin để tìm chỗ trống, không có chỗ thì im lặng.
+- Chromium bỏ mất lệnh cuộn mượt thứ hai nếu lần cuộn trước chưa xong; `navigation.js` lặp lại mọi lệnh nhảy trong trang ở khung hình kế tiếp. Đừng bỏ đoạn này.
+- Shin là trang trí (`aria-hidden`): câu nói chỉ nhắc lại điều trang đã có, không được đưa thông tin riêng vào đó. Nút tùy chọn thì dùng được bằng bàn phím và trình đọc màn hình.
+- Tải sau sự kiện `load`, lúc trình duyệt rảnh. Không tải mô hình nếu người dùng đã ẩn Shin. Lỗi tải hoặc không có WebGL thì Shin và nút tùy chọn biến mất, trang không đổi.
 
 ## Motion bổ sung (premium.css)
 

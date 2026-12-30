@@ -1,0 +1,54 @@
+/* Shin, the EduLab companion: one small canvas and one bubble, both transparent to the pointer. */
+.shin { position: fixed; z-index: 95; inset: 0 0 auto; height: 100%; pointer-events: none; overflow: clip; contain: strict; }
+.shin[hidden], .shin[data-renderer="lost"] { display: none; }
+.shin-body { position: absolute; inset: 0 auto auto 0; width: var(--shin-stage, 200px); aspect-ratio: 1; opacity: 0; will-change: transform; }
+.shin[data-renderer="webgl"] .shin-body { opacity: 1; transition: opacity 400ms var(--e-std); }
+.shin-shadow { position: absolute; inset: 0 auto auto 0; width: 76px; height: 12px; margin: -4px 0 0 -38px; border-radius: 50%; background: rgba(2, 12, 24, .5); filter: blur(4px); opacity: 0; clip-path: inset(4px -12px -14px); }
+[data-theme="light"] .shin-shadow { background: rgba(30, 58, 92, .34); }
+.shin-canvas { display: block; width: 100%; height: 100%; }
+
+.shin-bubble {
+  --bubble-x: 0px; --bubble-y: 0px; --tail-x: 50%; --tail-y: 50%;
+  position: absolute; inset: 0 auto auto 0; width: max-content; max-width: min(250px, calc(100vw - 88px));
+  margin: 0; padding: 10px 14px; border: 1px solid #b9d9f3; border-radius: 16px;
+  background: #ffffff; color: #17324d; box-shadow: 0 6px 20px rgba(6, 24, 44, .22);
+  font: 500 .875rem/1.45 var(--font-body); text-wrap: pretty;
+  opacity: 0; visibility: hidden; transform: translate(var(--bubble-x), var(--bubble-y)) scale(.86); transform-origin: var(--tail-x) 100%;
+  transition: opacity 160ms var(--e-std), scale 260ms var(--e-quint), visibility 160ms;
+  scale: .92;
+}
+/* Seated for good (reduced motion): wide and low, to fit between the lines of the page. */
+.shin[data-state="still"] .shin-bubble { max-width: min(350px, calc(100vw - 88px)); }
+.shin-bubble[data-side="below"] { transform-origin: var(--tail-x) 0; }
+.shin.is-speaking .shin-bubble { opacity: 1; visibility: visible; scale: 1; transform: translate(var(--bubble-x), var(--bubble-y)); }
+.shin-bubble::after {
+  content: ""; position: absolute; left: var(--tail-x); bottom: -6px; width: 11px; height: 11px; margin-left: -6px;
+  background: inherit; border: inherit; border-width: 0 1px 1px 0; border-radius: 0 0 3px; rotate: 45deg;
+}
+.shin-bubble[data-side="right"] { transform-origin: 0 50%; }
+.shin-bubble[data-side="left"] { transform-origin: 100% 50%; }
+.shin-bubble[data-side="right"]::after { left: 0; top: calc(var(--tail-y) - 6px); bottom: auto; border-width: 0 0 1px 1px; border-radius: 0 0 0 3px; }
+.shin-bubble[data-side="left"]::after { left: 100%; top: calc(var(--tail-y) - 6px); bottom: auto; border-width: 1px 1px 0 0; border-radius: 0 3px 0 0; }
+.shin-bubble[data-side="below"]::after { top: -6px; bottom: auto; border-width: 1px 0 0 1px; border-radius: 3px 0 0; }
+
+.shin-control { position: fixed; z-index: 96; left: 20px; bottom: 20px; }
+.shin-control-button {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%;
+  background: var(--surface-elevated); cursor: pointer; opacity: .82; transition: opacity var(--motion-fast), border-color var(--motion-fast);
+}
+.shin-control-button:hover, .shin-control-button[aria-expanded="true"] { opacity: 1; border-color: var(--brand-teal); }
+.shin-control-button:focus-visible { opacity: 1; outline: 3px solid var(--brand-teal); outline-offset: 3px; }
+.shin-control-button img { display: block; width: 34px; height: 34px; }
+.shin-options {
+  position: absolute; left: 0; bottom: 54px; width: 216px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 14px;
+  background: var(--surface-elevated); color: var(--text-primary); box-shadow: var(--shadow-card); font-size: .9rem;
+}
+.shin-options[hidden] { display: none; }
+.shin-options-title { margin: 0 0 6px; font-weight: 600; }
+.shin-options label { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.shin-options input { width: 18px; height: 18px; accent-color: var(--brand-teal); }
+.shin-options input:disabled, .shin-options label:has(input:disabled) { opacity: .55; cursor: default; }
+
+@media (max-width: 760px) { .shin-control { left: 12px; bottom: 12px; } }
+[data-motion="off"] .shin-body, [data-motion="off"] .shin-bubble { transition: none !important; }
+@media print { .shin, .shin-control { display: none; } }

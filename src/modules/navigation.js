@@ -93,9 +93,20 @@ export function initNavigation() {
 
   if (backToTop) {
     backToTop.addEventListener('click', function() {
-      window.scrollTo({ top: 0, behavior: getMotionState().canAnimate ? 'smooth' : 'auto' });
+      const behavior = getMotionState().canAnimate ? 'smooth' : 'auto';
+      cancelAnimationFrame(jump);
+      jump = requestAnimationFrame(function() { window.scrollTo({ top: 0, behavior: behavior }); });
     });
   }
+
+  // Chromium drops a smooth jump asked for while another one is still running, unless it is asked for inside a frame.
+  // Every in-page jump is therefore repeated in the next frame; Back and Forward keep the position the browser restores.
+  let jump = 0;
+  window.navigation?.addEventListener('navigate', function(e) {
+    cancelAnimationFrame(jump);
+    if (!e.destination.sameDocument || !e.destination.url.includes('#') || e.navigationType === 'traverse') return; // hashChange is false when the address already says so.
+    jump = requestAnimationFrame(function() { document.getElementById(location.hash.slice(1))?.scrollIntoView(); });
+  });
 
   if ('IntersectionObserver' in window) {
     const sections = ['top', 'kham-pha-lab', 'nexus', 'faq']

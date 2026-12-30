@@ -108,6 +108,42 @@ test('exactly one navigation link is announced as the current section', async ({
   }
 });
 
+test('a jump made while the page is still scrolling to another one is not lost', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const top = id => page.evaluate(name => Math.round(document.getElementById(name).getBoundingClientRect().top), id);
+  const near = async id => Math.abs(await top(id) - 100); // The page stops 100 px above a section, under the header.
+  // Both jumps are made in the page, the second one while the first is under way.
+  const jumps = (first, second) => page.evaluate(async ([a, b]) => {
+    document.querySelector(a).click();
+    const from = scrollY;
+    await new Promise(done => addEventListener('scroll', function seen() { if (Math.abs(scrollY - from) > 80) { removeEventListener('scroll', seen); done(); } }));
+    await new Promise(done => setTimeout(done, 40));
+    document.querySelector(b).click();
+  }, [first, second]);
+  await jumps('.nav-link[href="#nexus"]', '.nav-link[href="#faq"]');
+  await expect.poll(() => near('faq')).toBeLessThanOrEqual(2);
+  await expect(page.locator('.nav-link[data-nav-section="faq"]')).toHaveAttribute('aria-current', 'location');
+  await jumps('.nav-link[href="#nexus"]', '#back-to-top');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(5);
+  await jumps('.nav-link[href="#faq"]', '.nav-link[href="#nexus"]');
+  await expect.poll(() => near('nexus')).toBeLessThanOrEqual(2);
+  // The address already says #nexus, so this second jump changes nothing in it.
+  await page.evaluate(() => document.getElementById('faq').scrollIntoView({ behavior: 'instant' }));
+  await jumps('#back-to-top', '.nav-link[href="#nexus"]');
+  await expect.poll(() => near('nexus')).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => location.hash)).toBe('#nexus');
+  // Back is left to the browser: Firefox and WebKit return to where the page was, Chromium to the section in the address.
+  await page.evaluate(() => scrollTo({ top: 700, behavior: 'instant' }));
+  await page.waitForTimeout(300);
+  await page.locator('.nav-link[href="#faq"]').click();
+  await expect.poll(() => near('faq')).toBeLessThanOrEqual(2);
+  await page.goBack();
+  await expect.poll(() => browserName === 'chromium' ? near('nexus') : page.evaluate(() => Math.round(Math.abs(scrollY - 700)))).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => location.hash)).toBe('#nexus');
+});
+
 test('the Hero copy and header stay visible when the application script cannot load', async ({ page }) => {
   await page.route('**/src/main.js*', route => route.abort());
   await page.goto('/');
@@ -713,6 +749,8 @@ for (const deviceScaleFactor of [1, 1.25]) {
   test(`Knowledge Galaxy core, badge and orbits share one rendered centre — DPR ${deviceScaleFactor}`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor });
     const page = await context.newPage();
+    // The centres are measured from the colours of a screenshot, so nothing else may be drawn over the Galaxy.
+    await page.addInitScript(() => localStorage.setItem('edulab-shin', 'off'));
     await page.goto('/');
     await page.locator('#nexus-viewport').scrollIntoViewIfNeeded();
     await expect(page.locator('.nexus-canvas')).toBeVisible();

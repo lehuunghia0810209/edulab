@@ -321,6 +321,7 @@ test('the Galaxy weaves the chosen Lab, steps the logo aside and returns, and to
 });
 
 test('the string between sections rings when crossed, settles by itself and stays straight under reduced motion', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('edulab-shin', 'off')); // Shin likes to land on this string, and rings it too.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');

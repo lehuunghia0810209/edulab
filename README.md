@@ -104,6 +104,7 @@ EduLabHome/
 │   ├── motion.spec.js
 │   ├── planet-foundation.spec.js
 │   ├── planet-foundation.unit.mjs
+│   ├── shin.unit.mjs / shin.spec.js
 │   └── static-lab-links.unit.mjs
 └── vite.config.js
 ```
@@ -130,6 +131,7 @@ Không đưa thông tin bí mật vào biến `VITE_*`: các giá trị này đ�
 ## Giao diện và tùy chọn
 
 - Dark/Light mode lưu lựa chọn trong `localStorage` với khóa `edulab-theme`.
+- Shin, mèo đồng hành, bay theo con trỏ, đậu lên nút và mép thẻ, và giới thiệu nội dung đang được trỏ tới. Nút tròn ở góc trái dưới cho phép ẩn Shin hoặc cho Shin nói ít hơn (khóa `edulab-shin`). Chi tiết: mục Shin trong `docs/PROJECT_CONTEXT.md`.
 - Hero chuyển giữa ba sphere 3D Trái Đất, Sao Kim và Sao Hỏa bằng một renderer Three.js, không tải/phát video hay PNG hành tinh từ CDN. Mỗi sphere quay theo delta time quanh trục nghiêng riêng. Trái Đất và Sao Hỏa dùng bản đồ của NASA; tầng mây Sao Kim là minh họa dựng bằng thuật toán (nguồn: `docs/PROJECT_CONTEXT.md`, mục Nguồn texture). WebGL lỗi thì dùng poster/hình học CSS cục bộ; reduced motion giữ một frame 3D tĩnh, các nút vẫn hoạt động.
 - Knowledge Galaxy nằm trong mục Nexus, nạp Three.js khi gần khung nhìn; 120 sợi chảy quanh logo và đan lại thành cấu trúc của môn được chọn (orbital 2p, giao thoa sóng, hyperboloid, DNA, merge sort). Khoảng cách camera được tính từ kích thước thật của quỹ đạo để Galaxy lấp đầy canvas ở mọi tỷ lệ màn hình. Nhãn HTML đứng yên để luôn đọc và chọn được, kể cả khi WebGL không sẵn sàng.
 - Living Universe dùng SVG/CSS cho minh họa từng môn, mục Thông tin và footer. `motion-controller.js` cung cấp `initializeMotionSystem()`, `pauseMotion()`, `resumeMotion()`, `toggleMotion()` và `getMotionState()` cho SVG/CSS và hai scene WebGL độc lập. Motion tự chạy khi tải trang; trạng thái `edulab-motion=paused` cũ bị bỏ qua, còn lựa chọn `running` được chuyển sang preference mới. Tùy chọn “Giảm chuyển động trang trí” ở footer lưu bằng khóa `edulab-reduce-motion`; chế độ hệ thống được áp dụng khi người dùng chưa chọn preference riêng, đồng thời tab ẩn và section ngoài màn hình vẫn tạm dừng motion.

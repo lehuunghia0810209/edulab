@@ -83,6 +83,7 @@ export function renderLabDiscoveryAndFooter() {
 
 function createFooterProductItem(product) {
   const li = document.createElement('li');
+  li.dataset.shin = product.id;
   const label = product.name + ' — ' + product.subject;
   if (product.url) {
     const a = document.createElement('a');
